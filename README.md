@@ -6,7 +6,9 @@ GitHub Pages로 `https://bet-lab.github.io/` 에 게시한다.
 ## 현재 상태
 
 - 사이트 구성, 디자인, 쓸 도구를 정하는 단계다. 아직 사이트 코드는 없다.
-- GitHub Pages 게시는 아직 켜지 않았다. 첫 화면이 준비되면 켠다.
+- 아직 아무것도 게시하지 않는다. `<org>.github.io` 이름의 리포는 Pages를 끌 수 없어서,
+  게시 방식을 GitHub Actions 배포로 두고 배포 워크플로를 넣지 않았다. 첫 화면이 준비되면
+  배포 워크플로를 더한다.
 - 지금 운영 중인 홈페이지는 Notion을 Oopy로 게시한 `https://betlab.oopy.io` 다.
   새 사이트를 공개하면 이 주소를 대신한다.
 
