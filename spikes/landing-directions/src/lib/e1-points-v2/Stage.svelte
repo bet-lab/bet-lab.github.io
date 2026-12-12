@@ -14,13 +14,14 @@
 	import { MediaQuery } from 'svelte/reactivity';
 	import { t } from '#lib/site/copy.js';
 	import { topics } from '#lib/site/topics.js';
-	import { getSite, media, still, stillCrop } from './context.js';
+	import { getSite, media, still, stillCrop, stillSlack } from './context.js';
 	import { sceneOf, say } from './copy.js';
 	import Doors from './Doors.svelte';
 	import { DRAWN, frameOf, IDLE, Points, watchRatio, type View } from './engine/engine.js';
 	import type { Rect } from './engine/gl.js';
 	import { GRAIN } from './engine/grain.js';
 	import { placeOf, type Kind, type Pose } from './engine/places.js';
+	import { keep as ways } from './readings.svelte.js';
 
 	let { children }: { children?: Snippet } = $props();
 
@@ -44,6 +45,9 @@
 	const PAN = 2.6;
 	/** how far (px) the first place's chart keeps from its words: beside a line, and over and under it */
 	const CLEAR: [number, number] = [24, 16];
+	/** where in a place's stretch its words come in (from, full), and by when its view has come from the
+	 *  photograph's into its own */
+	const WORDS: [number, number] = [0.24, 0.38], ARRIVE = 0.42;
 	const start = (i: number) => OPEN + i * (HOLD + MOVE);
 	const END = start(N - 1) + HOLD;
 	const LEN = END + 0.12;
@@ -252,7 +256,7 @@
 
 		let full: Rect = { x: 0, y: 0, w: 1, h: 1 };
 		let wordRects: Rect[] = [], doorRects: Rect[] = [], openRect: Rect = full;
-		let headH = 64, railY = 0, nudge = 0;
+		let headH = 64, railY = 0, nudge = 0, from0 = WORDS[0];
 		const within = (el: HTMLElement, o: DOMRect): Rect => {
 			const r = el.getBoundingClientRect();
 			return { x: r.left - o.left, y: r.top - o.top, w: r.width, h: r.height };
@@ -269,25 +273,50 @@
 			}
 			return out;
 		};
-		/** how far the view of the first place moves right so that its chart keeps clear of its words, line by line:
-		 *  where the window is narrower than the view was made for, the chart (in the middle of it) comes over them.
-		 *  No further than the chart's far end stays in, and the picture still reaches the left edge */
-		const nudgeOf = (o: DOMRect) => {
-			const def = placeOf(ids[0]), pose = def.work.wide;
-			if (!def.edge || kind !== 'wide') return 0;
-			const f = frameOf(def, eng.plateOf(ids[0]), kind, full, pose).photo;
+		/** the view of a place a share u into its stretch (before it pans on to the next) */
+		const viewOf = (def: ReturnType<typeof placeOf>, u: number) => {
+			const k = clamp01(u / ARRIVE);
+			return mixPose(def.arrive, def.work[kind], k * k * (3 - 2 * k));
+		};
+		/** The first place's chart against its words, line by line (a place whose chart must keep clear of them).
+		 *  `nudge`: how far its view moves right — where the window is narrower than the view was made for, the chart
+		 *  (in the middle of it) comes over them — no further than the chart's far end stays in, the picture still
+		 *  reaches the left edge, and its still can follow. `from`: where in its stretch the words come in — once the
+		 *  chart, on its way into place, keeps clear of them by half as much as it will in place (in `block` the view
+		 *  comes down through their lines). */
+		const clearOf = (o: DOMRect) => {
+			const def = placeOf(ids[0]), edge = def.edge, pose = def.work.wide;
+			if (!edge || kind !== 'wide') return { nudge: 0, from: WORDS[0] };
+			const plate = eng.plateOf(ids[0]);
 			// where the lines stand once the words have risen into place
 			const rise = words[0].style.transform;
 			words[0].style.transform = 'none';
 			const lines = linesOf(words[0], o);
 			words[0].style.transform = rise;
-			let need = 0;
-			for (const l of lines) {
-				const u = def.edge((l.y - CLEAR[1] - f.y) / f.h, (l.y + l.h + CLEAR[1] - f.y) / f.h);
-				if (u < Infinity) need = Math.max(need, l.x + l.w + CLEAR[0] - (f.x + u * f.w));
-			}
+			/** in a view: the picture, and the least distance from a line's end to the chart beside it */
+			const gap = (p: Pose) => {
+				const f = frameOf(def, plate, kind, full, p).photo;
+				let g = Infinity;
+				for (const l of lines) {
+					const u = edge((l.y - CLEAR[1] - f.y) / f.h, (l.y + l.h + CLEAR[1] - f.y) / f.h);
+					if (u < Infinity) g = Math.min(g, f.x + u * f.w - l.x - l.w);
+				}
+				return { f, g };
+			};
+			const { f, g } = gap(pose);
 			const end = f.x + (pose.keep?.[1] ?? 1) * f.w;
-			return Math.max(0, Math.min(need, full.w * 0.985 - end, -f.x));
+			const nudge = Math.max(0, Math.min(CLEAR[0] - g, full.w * 0.985 - end, -f.x, stillSlack(ids[0], full)));
+			const want = Math.min(CLEAR[0], g + nudge) / 2;
+			let from = WORDS[0];
+			for (let u = ARRIVE; u > WORDS[0]; u -= 0.01) {
+				const p = viewOf(def, u);
+				p.nudge = nudge * (p.hold ?? 0);
+				if (gap(p).g < want) {
+					from = Math.min(ARRIVE, u + 0.01);
+					break;
+				}
+			}
+			return { nudge, from };
 		};
 		const size = () => {
 			const w = pin.clientWidth, h = pin.clientHeight;
@@ -300,7 +329,7 @@
 			openRect = within(open, o);
 			railY = within(rail, o).y;
 			headH = parseFloat(getComputedStyle(track).getPropertyValue('--head')) || 64;
-			nudge = nudgeOf(o);
+			({ nudge, from: from0 } = clearOf(o));
 			const def = placeOf(ids[0]);
 			const f = frameOf(def, eng.plateOf(ids[0]), kind, full, def.arrive).photo;
 			photo.style.left = `${f.x}px`;
@@ -384,11 +413,12 @@
 				const s0 = start(i), u = (p - s0) / HOLD;
 				const into = i === 0 ? 1 : clamp01((p - (s0 - MOVE)) / MOVE);
 				const out = i === N - 1 ? 0 : clamp01((p - (s0 + HOLD)) / MOVE);
-				const wa = smooth(0.24, 0.38, u) * (i === N - 1 ? 1 - smooth(0, 0.35, cover) : 1 - smooth(0.9, 1.02, u));
+				// the first place's words may wait for its chart to clear them (clearOf)
+				const w0 = i === 0 ? from0 : WORDS[0], w1 = Math.max(WORDS[1], w0 + 0.1);
+				const wa = smooth(w0, w1, u) * (i === N - 1 ? 1 - smooth(0, 0.35, cover) : 1 - smooth(0.9, 1.02, u));
 				show(words[i], wa * clear(wordRects[i]?.y ?? full.h), 12);
 				if (into <= 0 || out >= 1) continue;
-				const k = clamp01(u / 0.42);
-				const pose = mixPose(def.arrive, def.work[kind], k * k * (3 - 2 * k));
+				const pose = viewOf(def, u);
 				pose.cam[0] += PAN * (smooth(0, 1, out) - (1 - smooth(0, 1, into)));
 				if (i === 0) pose.nudge = nudge * (pose.hold ?? 0);
 				const view: View = {
@@ -527,7 +557,8 @@
 	<div data-e1v2-rest>{@render children?.()}</div>
 	{@render list()}
 {:else}
-	{#key phone}
+	<!-- a new reading of a place (the address) builds the stage anew: its dots, views and stills together -->
+	{#key `${phone} ${ways()}`}
 		<div class="track" class:e1v2-ends={!phone} class:phone style:--len={LEN} style:--tail={TAIL} {@attach run}>
 			<div class="pin">
 				<picture>

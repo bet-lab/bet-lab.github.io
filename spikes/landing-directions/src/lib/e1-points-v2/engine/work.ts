@@ -273,16 +273,29 @@ const valueAt = (ys: number[], s: number) => {
 };
 
 /** `spread`: the chart's left edge on the plate — for a band of the plate's heights [v0, v1], the least u at which
- *  the past or one of the futures runs through it (Infinity where none does) */
+ *  the past or one of the futures runs through it (Infinity where none does). Each is taken as a line through 97
+ *  points of it, with the same functions that place its dots, and clipped to the band (so that a band which only
+ *  grazes a turn of it between two of those points is not missed); u is where a dot's middle is. */
 export function chartLeft(o: ChartSpec): (v0: number, v1: number) => number {
 	const xn = (o.un - o.u0) / (o.u1 - o.u0), now = pastAt(1);
-	const pts: [number, number][] = [];
-	const at = (x: number, y: number) => pts.push([o.u0 + x * (o.u1 - o.u0), o.base - y * (o.base - o.top)]);
-	for (let i = 0; i <= 96; i++) at((i / 96) * xn, pastAt(i / 96));
-	for (const ys of knots(o.futures, now, FUTURE)) for (let i = 0; i <= 96; i++) at(xn + (i / 96) * (1 - xn), valueAt(ys, i / 96));
+	const at = (x: number, y: number): [number, number] => [o.u0 + x * (o.u1 - o.u0), o.base - y * (o.base - o.top)];
+	const lines = [Array.from({ length: 97 }, (_, i) => at((i / 96) * xn, pastAt(i / 96)))];
+	for (const ys of knots(o.futures, now, FUTURE)) lines.push(Array.from({ length: 97 }, (_, i) => at(xn + (i / 96) * (1 - xn), valueAt(ys, i / 96))));
 	return (v0, v1) => {
 		let u = Infinity;
-		for (const [pu, pv] of pts) if (pv >= v0 && pv <= v1 && pu < u) u = pu;
+		for (const line of lines)
+			for (let i = 1; i < line.length; i++) {
+				const [ua, va] = line[i - 1], [ub, vb] = line[i];
+				if (Math.max(va, vb) < v0 || Math.min(va, vb) > v1) continue;
+				// the share of the piece from a to b that lies in the band, from ta to tb
+				let ta = 0, tb = 1;
+				if (vb !== va) {
+					const t0 = (v0 - va) / (vb - va), t1 = (v1 - va) / (vb - va);
+					ta = Math.max(0, Math.min(t0, t1));
+					tb = Math.min(1, Math.max(t0, t1));
+				}
+				u = Math.min(u, ua + (ub - ua) * ta, ua + (ub - ua) * tb);
+			}
 		return u;
 	};
 }

@@ -65,18 +65,32 @@ export const cropOf = (id: TopicId, head = false): Crop | undefined => {
 	return READINGS[id]?.crop?.[own ? 'head' : 'stage']?.[v];
 };
 
+/** Where a wide still of a place that is cropped by its chart (`span`) stands in a frame of this size: how far its
+ *  left part is cut off (px), and the least that can be — its far end kept, and the frame still covered. */
+const stillAt = (c: Crop, box: { w: number; h: number }) => {
+	// the still as cover draws it (as wide as the frame or as tall, whichever is more), moved as little from its
+	// middle as keeps the chart whole, and where it cannot, so far that its far end stays
+	if (!('span' in c)) return null;
+	const iw = Math.max(box.w, box.h * WIDE), least = Math.max(0, c.span[1] * iw - box.w);
+	return { x: Math.max(least, Math.min((iw - box.w) / 2, c.span[0] * iw)), least };
+};
+
 /** The object-position of a wide still of a place in a frame of this size ('' for its middle); `nudge`: px the
- *  picture moves right, as the dots' view does where its chart keeps clear of the words (frameOf). */
+ *  picture moves right, as the dots' view does where its chart keeps clear of the words (frameOf; never more than
+ *  `stillSlack` gives). */
 export const stillCrop = (id: TopicId, head: boolean, box: { w: number; h: number }, nudge = 0) => {
 	const c = cropOf(id, head);
 	if (!c) return '';
 	if ('at' in c) return box.w >= box.h && c.at !== 50 ? `${c.at}% 50%` : '';
-	// the still as cover draws it (as wide as the frame or as tall, whichever is more), moved as little from its
-	// middle as keeps the chart whole, and where it cannot, so far that its far end stays; moved right no further
-	// than its far end stays and it still reaches the left edge
-	const iw = Math.max(box.w, box.h * WIDE);
-	const x = Math.max(c.span[1] * iw - box.w, Math.min((iw - box.w) / 2, c.span[0] * iw));
-	return `${(-Math.max(0, c.span[1] * iw - box.w, x - nudge)).toFixed(1)}px 50%`;
+	const s = stillAt(c, box)!;
+	return `${(-Math.max(s.least, s.x - nudge)).toFixed(1)}px 50%`;
+};
+
+/** How far right the wide still of a place's stage can move in a frame of this size (0 for one that is not cropped
+ *  by its chart): the dots' view moves no further, so that the two stay together. */
+export const stillSlack = (id: TopicId, box: { w: number; h: number }) => {
+	const c = cropOf(id, false), s = c && stillAt(c, box);
+	return s ? s.x - s.least : 0;
 };
 
 /** Where a tool of the lab stands on the Software page (the head line's Software panel links there). */
