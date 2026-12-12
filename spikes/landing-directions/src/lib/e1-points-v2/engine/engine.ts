@@ -25,6 +25,8 @@ export type View = {
 	nav?: number;
 	/** the least the place's clock may read (the landing ties it to the scroll) */
 	floor?: number;
+	/** what the place's clock is set to on this frame, once (a door that has just come into sight starts on its moment) */
+	start?: number;
 };
 
 /** A film that colours a place's dots; at: the film time of the frame on the texture (-1 none yet). */
@@ -354,6 +356,8 @@ export class Points {
 				// the turn of the cycle first, so that a floor asked on the same frame (a door that has just come into
 				// sight, a page that is moving) is not undone by it
 				if (p.def.cycle && p.clock >= p.def.cycle) p.clock -= p.def.cycle;
+				const start = asked.find((v) => v.start !== undefined)?.start;
+				if (start !== undefined) p.clock = start;
 				const floor = Math.max(...asked.map((v) => v.floor ?? 0));
 				if (floor > p.clock) p.clock = floor;
 			} else if ((p.idle += dt) > 0.5) p.clock = 0;

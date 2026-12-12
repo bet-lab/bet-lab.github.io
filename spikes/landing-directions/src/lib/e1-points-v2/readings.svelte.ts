@@ -10,14 +10,14 @@ export type Reading = {
 	readonly all: readonly string[];
 	/** the ways whose area page opens on a view of its own (places.ts `head`), with stills of its own */
 	readonly heads?: readonly string[];
-	/** where a wide still is cropped in a frame narrower than it — its horizontal object-position (%) in a
-	 *  landscape frame and in a portrait one, 50 unless told — per way, on the landing's stand and at the head of
-	 *  the area's page (with the head's own stills). Each pair keeps the chart whole as far as the frame allows,
-	 *  and where it cannot, its far end (the futures) before its start (the past) */
-	readonly at?: { readonly stage?: Readonly<Record<string, Crop>>; readonly head?: Readonly<Record<string, Crop>> };
+	/** how a wide still is cropped in a frame narrower than it, per way, on the landing's stand and at the head of the
+	 *  area's page (with the head's own stills); about its middle unless told */
+	readonly crop?: { readonly stage?: Readonly<Record<string, Crop>>; readonly head?: Readonly<Record<string, Crop>> };
 };
-/** [in a landscape frame, in a portrait one] */
-export type Crop = readonly [number, number];
+/** `at`: a horizontal object-position (%) in a landscape frame (a portrait one keeps the middle). `span`: where the
+ *  chart reaches across the still (shares of its width) — the crop keeps all of it where the frame allows, and
+ *  where it does not, its far end (the futures) before its start, whatever the frame's shape */
+export type Crop = { readonly at: number } | { readonly span: readonly [number, number] };
 
 export const READINGS: Partial<Record<TopicId, Reading>> = {
 	probabilistic: {
@@ -25,11 +25,11 @@ export const READINGS: Partial<Record<TopicId, Reading>> = {
 		first: 'b',
 		all: ['b', 'forecast', 'act', 'branch', 'centred', 'across', 'block'],
 		heads: ['forecast', 'act', 'branch', 'centred', 'across', 'block'],
-		// forecast · act · branch keep their far end in a landscape frame and the middle in a portrait one, as
-		// they did; the three layouts of `spread` are set from where their charts stand in the stills
-		at: {
-			stage: { forecast: [100, 50], act: [100, 50], branch: [100, 50], centred: [50, 57], across: [72, 86], block: [50, 56] },
-			head: { forecast: [100, 50], act: [100, 50], branch: [100, 50], centred: [50, 66], across: [94, 94], block: [80, 82] }
+		// forecast · act · branch keep their far end in a landscape frame, as they did; the charts of the three layouts
+		// of `spread` as they stand in the stills (bench renders at 1440×792, the faint futures included)
+		crop: {
+			stage: { forecast: { at: 100 }, act: { at: 100 }, branch: { at: 100 }, centred: { span: [0.375, 0.72] }, across: { span: [0.087, 0.913] }, block: { span: [0.28, 0.721] } },
+			head: { forecast: { at: 100 }, act: { at: 100 }, branch: { at: 100 }, centred: { span: [0.426, 0.768] }, across: { span: [0.425, 0.959] }, block: { span: [0.371, 0.9] } }
 		}
 	}
 };

@@ -4,7 +4,7 @@
 	// the dots are ready, and stays where they cannot be drawn or motion is not wanted.
 	import type { Attachment } from 'svelte/attachments';
 	import type { Topic } from '#lib/site/topics.js';
-	import { getSite, media, still, stillAt } from './context.js';
+	import { cropOf, getSite, media, still, WIDE } from './context.js';
 	import { sceneOf } from './copy.js';
 	import { Points, watchRatio } from './engine/engine.js';
 	import { GRAIN } from './engine/grain.js';
@@ -14,8 +14,10 @@
 
 	const site = getSite();
 	const lang = $derived(site.lang);
-	// where the wide still is cropped in a landscape box and in a portrait one
-	const crop = $derived(stillAt(topic.id, true));
+	// how the wide still is cropped (the CSS below does it for the box's size)
+	const crop = $derived(cropOf(topic.id, true));
+	const at = $derived(crop && 'at' in crop ? crop.at : undefined);
+	const span = $derived(crop && 'span' in crop ? crop.span : undefined);
 
 	const scene: Attachment<HTMLElement> = (hero) => {
 		const less = matchMedia('(prefers-reduced-motion: reduce)');
@@ -158,7 +160,7 @@
 <section class="hero" data-e1v2-under data-e1v2-hero {@attach scene}>
 	<picture class="poster">
 		<source media="(max-width: 700px)" srcset={still(topic.id, 'tall', true)} />
-		<img src={still(topic.id, 'wide', true)} alt={sceneOf(topic.id, lang)} style:--at="{crop[0]}%" style:--at-upright="{crop[1]}%" fetchpriority="high" decoding="async" />
+		<img src={still(topic.id, 'wide', true)} alt={sceneOf(topic.id, lang)} class:span={!!span} style:--at={at === undefined ? undefined : `${at}%`} style:--from={span?.[0]} style:--to={span?.[1]} style:--wide={WIDE} fetchpriority="high" decoding="async" />
 	</picture>
 	<canvas aria-hidden="true"></canvas>
 	<div class="words {topic.id}">
@@ -191,18 +193,21 @@
 	.poster img {
 		object-fit: cover;
 	}
-	/* a wide still is cropped where its way says for the shape of its box, landscape or portrait
-	   (readings.svelte.ts `at`; the middle unless told). The width test is the exact opposite of the <picture>
-	   source's, so only the wide still moves (a phone has its tall still), and the box's own shape decides, as the
-	   landing's stand does */
+	/* a wide still is cropped where its way says (readings.svelte.ts `crop`; the middle unless told). The width test
+	   is the exact opposite of the <picture> source's, so only the wide still moves (a phone has its tall still), and
+	   the box's own size decides, as on the landing's stand (context.ts `stillCrop`, the same sums): `at` holds in a
+	   landscape box; a chart's `span` is kept whole where the box allows, else its far end, in a box of any shape —
+	   the still drawn as cover draws it (as wide as the box, or as tall, whichever is more), moved from its middle
+	   only as far as that needs */
 	@media not all and (max-width: 700px) {
-		.poster img {
-			object-position: var(--at-upright, 50%) 50%;
-		}
 		@container (min-aspect-ratio: 1/1) {
 			.poster img {
 				object-position: var(--at, 50%) 50%;
 			}
+		}
+		.poster img.span {
+			--iw: max(100cqw, 100cqh * var(--wide));
+			object-position: calc(-1 * max(var(--to) * var(--iw) - 100cqw, min((var(--iw) - 100cqw) / 2, var(--from) * var(--iw)))) 50%;
 		}
 	}
 	canvas {

@@ -54,15 +54,28 @@ export const still = (id: TopicId, cut: 'door' | 'wide' | 'tall', head = false) 
 	return media(`${own ? 'head-' : ''}${cut}-${id}${v && v !== READINGS[id]?.first ? `-${v}` : ''}.webp`);
 };
 
-/** Where a wide still of a place is cropped in a frame narrower than it: its horizontal object-position (%)
- *  in a landscape frame and in a portrait one, the middle unless its way says otherwise (readings.svelte.ts `at`). */
-export const stillAt = (id: TopicId, head = false): Crop => {
+/** The shape of every wide still (1920 × 1056). */
+export const WIDE = 1920 / 1056;
+
+/** How a wide still of a place is cropped (readings.svelte.ts `crop`), or nothing for its middle. */
+export const cropOf = (id: TopicId, head = false): Crop | undefined => {
 	const v = readingOf(id);
-	if (!v) return MIDDLE;
+	if (!v) return undefined;
 	const own = head && !!READINGS[id]?.heads?.includes(v);
-	return READINGS[id]?.at?.[own ? 'head' : 'stage']?.[v] ?? MIDDLE;
+	return READINGS[id]?.crop?.[own ? 'head' : 'stage']?.[v];
 };
-const MIDDLE: Crop = [50, 50];
+
+/** The object-position of a wide still of a place in a frame of this size ('' for its middle). */
+export const stillCrop = (id: TopicId, head: boolean, box: { w: number; h: number }) => {
+	const c = cropOf(id, head);
+	if (!c) return '';
+	if ('at' in c) return box.w >= box.h && c.at !== 50 ? `${c.at}% 50%` : '';
+	// the still as cover draws it (as wide as the frame or as tall, whichever is more), moved as little from its
+	// middle as keeps the chart whole, and where it cannot, so far that its far end stays
+	const iw = Math.max(box.w, box.h * WIDE);
+	const x = Math.max(c.span[1] * iw - box.w, Math.min((iw - box.w) / 2, c.span[0] * iw));
+	return `${(-x).toFixed(1)}px 50%`;
+};
 
 /** Where a tool of the lab stands on the Software page (the head line's Software panel links there). */
 export const toolId = (name: string) => `tool-${name.toLowerCase()}`;

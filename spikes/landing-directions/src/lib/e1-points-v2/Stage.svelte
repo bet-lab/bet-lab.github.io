@@ -14,7 +14,7 @@
 	import { MediaQuery } from 'svelte/reactivity';
 	import { t } from '#lib/site/copy.js';
 	import { topics } from '#lib/site/topics.js';
-	import { getSite, media, still, stillAt } from './context.js';
+	import { getSite, media, still, stillCrop } from './context.js';
 	import { sceneOf, say } from './copy.js';
 	import Doors from './Doors.svelte';
 	import { frameOf, Points, watchRatio, type View } from './engine/engine.js';
@@ -375,7 +375,9 @@
 					const def = placeOf(ids[i]);
 					const seen = a > 0.001, first = seen && !shown[ids[i]];
 					shown[ids[i]] = seen;
-					views.push({ id: ids[i], rect: r, kind: 'door', pose: def.work.door, morph: 1, alpha: a, work: 1, share: 0.55, floor: opening || first || fresh[ids[i]] ? def.moment : 0 });
+					// the frame it comes into sight its clock is set to that moment, whatever it read before (a door held
+					// while the stage was covered keeps no clock of its own); while the doors open it reads no less
+					views.push({ id: ids[i], rect: r, kind: 'door', pose: def.work.door, morph: 1, alpha: a, work: 1, share: 0.55, floor: opening || fresh[ids[i]] ? def.moment : 0, start: first ? def.moment : undefined });
 				}
 				names[N - 1].style.opacity = smooth(0.8, 1, eq).toFixed(3);
 			}
@@ -403,9 +405,8 @@
 				const door = v.kind === 'door' && (i < N - 1 || eq > 0.5);
 				const src = still(ids[i], door ? 'door' : small ? 'tall' : 'wide');
 				if (el.getAttribute('src') !== src) el.src = src;
-				// a wide still is cropped where its way says, for a landscape or a portrait frame (else about its middle)
-				const at = stillAt(id)[v.rect.w >= v.rect.h ? 0 : 1];
-				el.style.objectPosition = !door && !small && at !== 50 ? `${at}% 50%` : '';
+				// a wide still is cropped where its way says (else about its middle)
+				el.style.objectPosition = door || small ? '' : stillCrop(id, false, v.rect);
 				Object.assign(el.style, { left: `${v.rect.x}px`, top: `${v.rect.y}px`, width: `${v.rect.w}px`, height: `${v.rect.h}px` });
 			});
 
