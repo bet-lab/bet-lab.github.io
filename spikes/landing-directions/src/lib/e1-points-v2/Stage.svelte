@@ -704,7 +704,10 @@
 		top: 0;
 		height: 100vh;
 		height: 100svh;
+		/* clip, not a box that scrolls: the stills and the opening picture run past it (a focused link or
+		   scrollIntoView cannot move it); hidden where clip is not known */
 		overflow: hidden;
+		overflow: clip;
 	}
 	/* What the page scrolls through while the stage stays: the length of the sequence, the sheet
 	   with the rest of the page, and the stretch in which the last place draws back into the doors. */
