@@ -365,19 +365,21 @@ function fan(fl: Flow, P: At, xn: number, now: number, size: number, across: (a:
 	const open: [number, number] = spread ? [reached + SPREAD[0], reached + SPREAD[1]] : OPEN;
 	/** `spread`: how far out a future is drawn at a share s of the time, 0 (the middle of all the futures there)
 	 *  to 1 (the outermost there) — by where it is, not by its place in the bell, as each also wanders; near now,
-	 *  where they all start together, it counts for little */
+	 *  where they all start together, it counts for little. The middle (the median) and the reach to the
+	 *  outermost are taken at 49 times and read between them, so that the colour runs smoothly along a future */
 	const outer = (() => {
 		if (!spread) return () => 0;
 		const G = 48, mid: number[] = [], half: number[] = [];
 		for (let g = 0; g <= G; g++) {
 			const vs = before.map((y) => valueAt(y, g / G)).sort((a, b) => a - b);
-			const m = vs[vs.length >> 1];
+			const n = vs.length, m = n % 2 ? vs[n >> 1] : (vs[n / 2 - 1] + vs[n / 2]) / 2;
 			mid.push(m);
-			half.push(Math.max(1e-6, m - vs[0], vs[vs.length - 1] - m));
+			half.push(Math.max(1e-6, m - vs[0], vs[n - 1] - m));
 		}
 		return (ys: number[], s: number) => {
-			const g = Math.min(G, Math.max(0, Math.round(s * G)));
-			return Math.min(1, Math.abs(valueAt(ys, s) - mid[g]) / half[g]) * smoothstep(0, 0.12, s);
+			const x = Math.min(G, Math.max(0, s * G)), g = Math.min(G - 1, Math.floor(x)), f = x - g;
+			const m = mid[g] + (mid[g + 1] - mid[g]) * f, h = half[g] + (half[g + 1] - half[g]) * f;
+			return Math.min(1, Math.abs(valueAt(ys, s) - m) / h) * smoothstep(0, 0.12, s);
 		};
 	})();
 	before.forEach((ys, i) => {

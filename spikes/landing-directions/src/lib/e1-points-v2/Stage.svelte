@@ -274,11 +274,17 @@
 			el.style.visibility = a > 0.02 ? 'visible' : 'hidden';
 			if (rise) el.style.transform = `translate3d(0, ${((1 - a) * rise).toFixed(1)}px, 0)`;
 		};
+		// nothing of the stage shows: when it shows again the doors open afresh, each on the moment of its still
+		const away = () => {
+			doorT = 0;
+			for (const id in shown) shown[id] = false;
+		};
 		const frame = (now: number) => {
 			raf = requestAnimationFrame(frame);
 			const dt = Math.min(0.1, (now - last) / 1000);
 			last = now;
 			if (!seen) {
+				away();
 				eng.hold();
 				return;
 			}
@@ -298,6 +304,7 @@
 					// nothing of the stage shows
 					at = target;
 					qa = 0;
+					away();
 					eng.hold();
 					return;
 				}
@@ -396,9 +403,9 @@
 				const door = v.kind === 'door' && (i < N - 1 || eq > 0.5);
 				const src = still(ids[i], door ? 'door' : small ? 'tall' : 'wide');
 				if (el.getAttribute('src') !== src) el.src = src;
-				// a wide still is cropped where its way says in a landscape frame (else about its middle)
-				const at = stillAt(id);
-				el.style.objectPosition = !door && !small && v.rect.w >= v.rect.h && at !== 50 ? `${at}% 50%` : '';
+				// a wide still is cropped where its way says, for a landscape or a portrait frame (else about its middle)
+				const at = stillAt(id)[v.rect.w >= v.rect.h ? 0 : 1];
+				el.style.objectPosition = !door && !small && at !== 50 ? `${at}% 50%` : '';
 				Object.assign(el.style, { left: `${v.rect.x}px`, top: `${v.rect.y}px`, width: `${v.rect.w}px`, height: `${v.rect.h}px` });
 			});
 

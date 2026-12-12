@@ -3,7 +3,7 @@
 import { getContext, setContext } from 'svelte';
 import { asset, resolve } from '$app/paths';
 import type { Lang, TopicId } from '#lib/site/topics.js';
-import { READINGS, readingOf } from './readings.svelte.js';
+import { READINGS, readingOf, type Crop } from './readings.svelte.js';
 
 export const ROOT = '/sites/betlab/e1-points-v2/';
 const KEY = Symbol('e1-points-v2');
@@ -54,14 +54,15 @@ export const still = (id: TopicId, cut: 'door' | 'wide' | 'tall', head = false) 
 	return media(`${own ? 'head-' : ''}${cut}-${id}${v && v !== READINGS[id]?.first ? `-${v}` : ''}.webp`);
 };
 
-/** Where a wide still of a place is cropped in a landscape frame narrower than it: its horizontal
- *  object-position (%), 50 (the middle) unless its way says otherwise (readings.svelte.ts `at`). */
-export const stillAt = (id: TopicId, head = false) => {
+/** Where a wide still of a place is cropped in a frame narrower than it: its horizontal object-position (%)
+ *  in a landscape frame and in a portrait one, the middle unless its way says otherwise (readings.svelte.ts `at`). */
+export const stillAt = (id: TopicId, head = false): Crop => {
 	const v = readingOf(id);
-	if (!v) return 50;
+	if (!v) return MIDDLE;
 	const own = head && !!READINGS[id]?.heads?.includes(v);
-	return READINGS[id]?.at?.[own ? 'head' : 'stage']?.[v] ?? 50;
+	return READINGS[id]?.at?.[own ? 'head' : 'stage']?.[v] ?? MIDDLE;
 };
+const MIDDLE: Crop = [50, 50];
 
 /** Where a tool of the lab stands on the Software page (the head line's Software panel links there). */
 export const toolId = (name: string) => `tool-${name.toLowerCase()}`;

@@ -351,9 +351,11 @@ export class Points {
 			if (asked.length) {
 				p.idle = 0;
 				p.clock += dt;
+				// the turn of the cycle first, so that a floor asked on the same frame (a door that has just come into
+				// sight, a page that is moving) is not undone by it
+				if (p.def.cycle && p.clock >= p.def.cycle) p.clock -= p.def.cycle;
 				const floor = Math.max(...asked.map((v) => v.floor ?? 0));
 				if (floor > p.clock) p.clock = floor;
-				if (p.def.cycle && p.clock >= p.def.cycle) p.clock -= p.def.cycle;
 			} else if ((p.idle += dt) > 0.5) p.clock = 0;
 			// a film plays while its place is seen, and its newest frame colours the dots
 			const f = p.film;

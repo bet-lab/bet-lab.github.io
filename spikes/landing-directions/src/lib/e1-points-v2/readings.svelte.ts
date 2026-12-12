@@ -10,12 +10,14 @@ export type Reading = {
 	readonly all: readonly string[];
 	/** the ways whose area page opens on a view of its own (places.ts `head`), with stills of its own */
 	readonly heads?: readonly string[];
-	/** where a wide still is cropped in a landscape frame narrower than it — its horizontal object-position (%),
-	 *  50 unless told — per way, on the landing's stand and at the head of the area's page (with the head's own
-	 *  stills): a chart whose far end stands near the right edge keeps that end (100); one that stands between
-	 *  the middle and that edge is kept whole down to a square frame */
-	readonly at?: { readonly stage?: Readonly<Record<string, number>>; readonly head?: Readonly<Record<string, number>> };
+	/** where a wide still is cropped in a frame narrower than it — its horizontal object-position (%) in a
+	 *  landscape frame and in a portrait one, 50 unless told — per way, on the landing's stand and at the head of
+	 *  the area's page (with the head's own stills). Each pair keeps the chart whole as far as the frame allows,
+	 *  and where it cannot, its far end (the futures) before its start (the past) */
+	readonly at?: { readonly stage?: Readonly<Record<string, Crop>>; readonly head?: Readonly<Record<string, Crop>> };
 };
+/** [in a landscape frame, in a portrait one] */
+export type Crop = readonly [number, number];
 
 export const READINGS: Partial<Record<TopicId, Reading>> = {
 	probabilistic: {
@@ -23,9 +25,11 @@ export const READINGS: Partial<Record<TopicId, Reading>> = {
 		first: 'b',
 		all: ['b', 'forecast', 'act', 'branch', 'centred', 'across', 'block'],
 		heads: ['forecast', 'act', 'branch', 'centred', 'across', 'block'],
+		// forecast · act · branch keep their far end in a landscape frame and the middle in a portrait one, as
+		// they did; the three layouts of `spread` are set from where their charts stand in the stills
 		at: {
-			stage: { forecast: 100, act: 100, branch: 100, across: 100 },
-			head: { forecast: 100, act: 100, branch: 100, across: 94, block: 80 }
+			stage: { forecast: [100, 50], act: [100, 50], branch: [100, 50], centred: [50, 57], across: [72, 86], block: [50, 56] },
+			head: { forecast: [100, 50], act: [100, 50], branch: [100, 50], centred: [50, 66], across: [94, 94], block: [80, 82] }
 		}
 	}
 };
