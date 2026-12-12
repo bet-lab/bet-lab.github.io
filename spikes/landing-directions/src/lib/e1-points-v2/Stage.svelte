@@ -299,13 +299,14 @@
 			words[0].style.transform = rise;
 			const photo = (p: Pose) => frameOf(def, plate, kind, full, p).photo;
 			/** in a view: the least distance from a line's end to the chart beside it — `low`: px the lines may stand
-			 *  below where they rest, `by`: px any point of the chart may be from where this view puts it */
-			const gap = (p: Pose, low = 0, by = 0) => {
+			 *  below where they rest; `bx`, `by`: px any point of the chart may be, sideways and up or down, from where
+			 *  this view puts it */
+			const gap = (p: Pose, low = 0, bx = 0, by = 0) => {
 				const f = photo(p);
 				let g = Infinity;
 				for (const l of lines) {
 					const u = chart.left((l.y - CLEAR[1] - by - f.y) / f.h, (l.y + l.h + low + CLEAR[1] + by - f.y) / f.h);
-					if (u < Infinity) g = Math.min(g, f.x + u * f.w - by - l.x - l.w);
+					if (u < Infinity) g = Math.min(g, f.x + u * f.w - bx - l.x - l.w);
 				}
 				return g;
 			};
@@ -321,7 +322,7 @@
 			}
 			const settled = { ...pose, nudge, drop };
 			const want = Math.min(CLEAR[0], gap(settled, RISE)) / 2;
-			/** the view a share u into the stretch, and how far its chart moves until the next step down */
+			/** the view a share u into the stretch */
 			const STEP = 0.005;
 			const viewAt = (u: number) => {
 				const p = viewOf(def, u), k = p.hold ?? 0;
@@ -329,9 +330,16 @@
 			};
 			let from = WORDS[0];
 			for (let u = ARRIVE; u > WORDS[0] + 1e-9; u -= STEP) {
-				const p = viewAt(u), a = photo(p), b = photo(viewAt(u - STEP));
-				const by = Math.max(Math.abs(a.x - b.x) + Math.abs(a.w - b.w), Math.abs(a.y - b.y) + Math.abs(a.h - b.h));
-				if (gap(p, RISE, by) < want) {
+				// how far the chart goes, sideways and up or down, before the next step down: the picture's corners
+				// at four points of the way (the draw-back can turn within it), a chart point being inside them
+				const p = viewAt(u), a = photo(p);
+				let bx = 0, by = 0;
+				for (let j = 1; j <= 4; j++) {
+					const b = photo(viewAt(u - (STEP * j) / 4));
+					bx = Math.max(bx, Math.abs(a.x - b.x) + Math.abs(a.w - b.w));
+					by = Math.max(by, Math.abs(a.y - b.y) + Math.abs(a.h - b.h));
+				}
+				if (gap(p, RISE, bx, by) < want) {
 					from = Math.min(ARRIVE, u + STEP);
 					break;
 				}
