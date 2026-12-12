@@ -40,6 +40,17 @@ export const leader = {
 		['2011', 'M.Sc. in Architectural Engineering, University of Seoul, Korea'],
 		['2009', 'B.Sc. in Architectural Engineering, University of Seoul, Korea']
 	],
+	/** positions held, as the CV lists them: [from, to (null: to this day), position, place]; the faculty
+	 *  introduction on the People pages says the doctorate and the positions before this one from these */
+	appointments: [
+		['2023', null, 'Associate Professor', 'School of Architecture, Chonnam National University, Korea'],
+		['2021', '2023', 'Assistant Professor', 'School of Architecture, Chonnam National University, Korea'],
+		['2019', '2021', 'Assistant Professor', 'Institute of Industrial Science, University of Tokyo, Japan'],
+		['2019', '2019', 'Visiting Scholar', 'Data-Centric Engineering Group, The Alan Turing Institute, UK'],
+		['2018', null, 'Research Collaborator', 'Energy Efficient Cities Initiative, University of Cambridge, UK'],
+		['2018', '2019', 'Project Researcher', 'Institute of Industrial Science, University of Tokyo, Japan'],
+		['2015', '2018', 'JSPS Research Fellow', 'Institute of Industrial Science, University of Tokyo, Japan']
+	],
 	teaching: {
 		undergraduate: [
 			'Building Facilities',

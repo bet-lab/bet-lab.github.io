@@ -2,8 +2,9 @@
 	// A member's profile, across the page. At its head a band as wide as the page: the picture; the name, the
 	// position and a short introduction; and beside them what the record says of the person — for a
 	// student the research interest, the research areas of their papers and the members they have
-	// written with; for the faculty the affiliation, the email and the degrees, and under the band the
-	// research areas the lab works in, side by side. Then the publications as one wide list: each
+	// written with; for the faculty the affiliation and the email (where they studied and worked is said in
+	// the introduction, as lab sites do, not listed), and under the band the research areas the lab
+	// works in, side by side. Then the publications as one wide list: each
 	// paper is a row across the page, its title on the left and who wrote it and where it appeared on
 	// the right, so the page is used and no line grows long. What the record does not have is not
 	// given a place. The foot leads to the members before and after.
@@ -15,7 +16,6 @@
 	import { picName } from '../people-kit/back.js';
 	import { bioOf, bioPieces } from '../people-kit/bios.js';
 	import { say } from '../people-kit/copy.js';
-	import Education from '../people-kit/Education.svelte';
 	import { isFaculty, standingOf } from '../people-kit/faculty.js';
 	import Neighbours from '../people-kit/Neighbours.svelte';
 	import { byKind, keyOf } from '../people-kit/papers.js';
@@ -41,7 +41,7 @@
 	const coauthors = $derived(faculty ? [] : coauthorsOf(p));
 	/** what stands beside the introduction in the band */
 	const aside = $derived(
-		faculty ? Boolean(standing.affiliation || p.email || standing.education?.length) : Boolean(p.interest || areas.length || coauthors.length)
+		faculty ? Boolean(standing.affiliation || p.email) : Boolean(p.interest || areas.length || coauthors.length)
 	);
 	const areaName = (id: string) => topics.find((x) => x.id === id)?.name ?? '';
 </script>
@@ -82,12 +82,6 @@
 						<div>
 							<dt>{t.email[lang]}</dt>
 							<dd lang="en"><a class="link" href="mailto:{p.email}">{p.email}</a></dd>
-						</div>
-					{/if}
-					{#if standing.education?.length}
-						<div>
-							<dt>{t.education[lang]}</dt>
-							<dd class="edu"><Education items={standing.education} /></dd>
 						</div>
 					{/if}
 				{:else}
@@ -294,15 +288,6 @@
 	.facts dd {
 		font-size: 16.5px;
 		line-height: 1.5;
-	}
-	.facts .edu {
-		font-size: 15.5px;
-	}
-	.facts .edu :global(dl div) {
-		padding: 0 0 12px;
-	}
-	.facts .edu :global(dl div:last-child) {
-		padding-bottom: 0;
 	}
 	/* a part of the address stays on one line where it fits */
 	.unit {
