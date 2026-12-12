@@ -14,7 +14,7 @@
 	import { MediaQuery } from 'svelte/reactivity';
 	import { t } from '#lib/site/copy.js';
 	import { topics } from '#lib/site/topics.js';
-	import { getSite, media, still, stillRight } from './context.js';
+	import { getSite, media, still, stillAt } from './context.js';
 	import { sceneOf, say } from './copy.js';
 	import Doors from './Doors.svelte';
 	import { frameOf, Points, watchRatio, type View } from './engine/engine.js';
@@ -180,6 +180,9 @@
 		const ctl = new AbortController();
 		// a place that has only now come in takes its time from where the page stands, once
 		const fresh: Record<string, boolean> = {};
+		// which of the four doors that stand up at the end showed last frame: a door that comes into sight takes
+		// the moment of its still then, however long the doors have been opening
+		const shown: Record<string, boolean> = {};
 		// when each place's media came in: until then (and for good, if they never come) its still
 		// stands where its dots would be drawn, and gives way to them over half a second
 		const got: Record<string, number> = {};
@@ -354,6 +357,7 @@
 				}
 				views.push(view);
 			}
+			if (q <= 0) for (const id in shown) shown[id] = false;
 			if (q > 0 && doorRects[N - 1]) {
 				// the other four stand up where the last place has made room, from the far side on
 				const edge = lerp(0, doorRects[N - 1].x, eq);
@@ -362,7 +366,9 @@
 					const a = i === N - 2 ? smooth(0.8, 1, eq) : smooth(r.x + r.w, r.x + r.w + full.w * 0.09, edge);
 					names[i].style.opacity = a.toFixed(3);
 					const def = placeOf(ids[i]);
-					views.push({ id: ids[i], rect: r, kind: 'door', pose: def.work.door, morph: 1, alpha: a, work: 1, share: 0.55, floor: opening || fresh[ids[i]] ? def.moment : 0 });
+					const seen = a > 0.001, first = seen && !shown[ids[i]];
+					shown[ids[i]] = seen;
+					views.push({ id: ids[i], rect: r, kind: 'door', pose: def.work.door, morph: 1, alpha: a, work: 1, share: 0.55, floor: opening || first || fresh[ids[i]] ? def.moment : 0 });
 				}
 				names[N - 1].style.opacity = smooth(0.8, 1, eq).toFixed(3);
 			}
@@ -390,8 +396,9 @@
 				const door = v.kind === 'door' && (i < N - 1 || eq > 0.5);
 				const src = still(ids[i], door ? 'door' : small ? 'tall' : 'wide');
 				if (el.getAttribute('src') !== src) el.src = src;
-				// a wide still whose far end must stay keeps its right end in a landscape frame (else its middle)
-				el.style.objectPosition = !door && !small && v.rect.w >= v.rect.h && stillRight(id) ? '100% 50%' : '';
+				// a wide still is cropped where its way says in a landscape frame (else about its middle)
+				const at = stillAt(id);
+				el.style.objectPosition = !door && !small && v.rect.w >= v.rect.h && at !== 50 ? `${at}% 50%` : '';
 				Object.assign(el.style, { left: `${v.rect.x}px`, top: `${v.rect.y}px`, width: `${v.rect.w}px`, height: `${v.rect.h}px` });
 			});
 

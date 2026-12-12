@@ -10,9 +10,11 @@ export type Reading = {
 	readonly all: readonly string[];
 	/** the ways whose area page opens on a view of its own (places.ts `head`), with stills of its own */
 	readonly heads?: readonly string[];
-	/** the ways whose wide stills must keep their right end where a narrower frame crops them (the far end
-	 *  of the chart over the roof stands near the right edge) */
-	readonly right?: readonly string[];
+	/** where a wide still is cropped in a landscape frame narrower than it — its horizontal object-position (%),
+	 *  50 unless told — per way, on the landing's stand and at the head of the area's page (with the head's own
+	 *  stills): a chart whose far end stands near the right edge keeps that end (100); one that stands between
+	 *  the middle and that edge is kept whole down to a square frame */
+	readonly at?: { readonly stage?: Readonly<Record<string, number>>; readonly head?: Readonly<Record<string, number>> };
 };
 
 export const READINGS: Partial<Record<TopicId, Reading>> = {
@@ -21,7 +23,10 @@ export const READINGS: Partial<Record<TopicId, Reading>> = {
 		first: 'b',
 		all: ['b', 'forecast', 'act', 'branch', 'centred', 'across', 'block'],
 		heads: ['forecast', 'act', 'branch', 'centred', 'across', 'block'],
-		right: ['forecast', 'act', 'branch', 'across']
+		at: {
+			stage: { forecast: 100, act: 100, branch: 100, across: 100 },
+			head: { forecast: 100, act: 100, branch: 100, across: 94, block: 80 }
+		}
 	}
 };
 

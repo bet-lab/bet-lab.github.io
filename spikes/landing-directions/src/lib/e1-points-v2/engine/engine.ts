@@ -276,9 +276,11 @@ export class Points {
 				const w = def.windows?.(tall) ?? { wins: [] };
 				const zone = def.zone;
 				// the grain: as many rows of dots as give a cell of the asked size in the main view, as the pose
-				// was made (a narrower view that draws the picture back keeps the same grain, and so does the door)
+				// was made (a narrower view that draws the picture back keeps the same grain, and so does the door);
+				// the head of an area's page is its main view where the place sets one there
 				const want = this.grain.cell[this.phone ? 1 : 0];
-				const main = frameOf(def, plate, this.kind, { x: 0, y: 0, w: this.w, h: this.h }, { ...def.work[this.kind], keep: undefined }).photo.h;
+				const pose = (this.head && this.kind !== 'door' && def.head?.[this.kind]) || def.work[this.kind];
+				const main = frameOf(def, plate, this.kind, { x: 0, y: 0, w: this.w, h: this.h }, { ...pose, keep: undefined }).photo.h;
 				const rows = want > 0 && this.h > 1 ? Math.min(plate.rows, Math.max(120, Math.round(main / want))) : plate.rows;
 				const grid = rows < plate.rows ? coarser(colour, Math.round(rows * plate.aspect), rows) : colour;
 				const cloud = buildCloud(

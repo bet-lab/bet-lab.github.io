@@ -54,10 +54,13 @@ export const still = (id: TopicId, cut: 'door' | 'wide' | 'tall', head = false) 
 	return media(`${own ? 'head-' : ''}${cut}-${id}${v && v !== READINGS[id]?.first ? `-${v}` : ''}.webp`);
 };
 
-/** Whether a wide still of a place keeps its right end where a narrower frame crops it (else its middle). */
-export const stillRight = (id: TopicId) => {
+/** Where a wide still of a place is cropped in a landscape frame narrower than it: its horizontal
+ *  object-position (%), 50 (the middle) unless its way says otherwise (readings.svelte.ts `at`). */
+export const stillAt = (id: TopicId, head = false) => {
 	const v = readingOf(id);
-	return !!v && !!READINGS[id]?.right?.includes(v);
+	if (!v) return 50;
+	const own = head && !!READINGS[id]?.heads?.includes(v);
+	return READINGS[id]?.at?.[own ? 'head' : 'stage']?.[v] ?? 50;
 };
 
 /** Where a tool of the lab stands on the Software page (the head line's Software panel links there). */
