@@ -65,16 +65,18 @@ export const cropOf = (id: TopicId, head = false): Crop | undefined => {
 	return READINGS[id]?.crop?.[own ? 'head' : 'stage']?.[v];
 };
 
-/** The object-position of a wide still of a place in a frame of this size ('' for its middle). */
-export const stillCrop = (id: TopicId, head: boolean, box: { w: number; h: number }) => {
+/** The object-position of a wide still of a place in a frame of this size ('' for its middle); `nudge`: px the
+ *  picture moves right, as the dots' view does where its chart keeps clear of the words (frameOf). */
+export const stillCrop = (id: TopicId, head: boolean, box: { w: number; h: number }, nudge = 0) => {
 	const c = cropOf(id, head);
 	if (!c) return '';
 	if ('at' in c) return box.w >= box.h && c.at !== 50 ? `${c.at}% 50%` : '';
 	// the still as cover draws it (as wide as the frame or as tall, whichever is more), moved as little from its
-	// middle as keeps the chart whole, and where it cannot, so far that its far end stays
+	// middle as keeps the chart whole, and where it cannot, so far that its far end stays; moved right no further
+	// than its far end stays and it still reaches the left edge
 	const iw = Math.max(box.w, box.h * WIDE);
 	const x = Math.max(c.span[1] * iw - box.w, Math.min((iw - box.w) / 2, c.span[0] * iw));
-	return `${(-x).toFixed(1)}px 50%`;
+	return `${(-Math.max(0, c.span[1] * iw - box.w, x - nudge)).toFixed(1)}px 50%`;
 };
 
 /** Where a tool of the lab stands on the Software page (the head line's Software panel links there). */

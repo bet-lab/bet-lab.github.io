@@ -200,6 +200,7 @@ export function frameOf(def: Place, plate: Plate, kind: Kind, rect: Rect, pose: 
 		sy += (v - 0.5) * (1 - z) * hp;
 		hp *= z;
 	}
+	sx += pose.nudge ?? 0;
 	const lens: Lens = { cam: pose.cam, f: hp / LENS_K, shift: [sx, (plate.horizon - 0.5) * hp + sy], focus: pose.focus, aperture: pose.aperture };
 	const cell = hp / rows;
 	/** the plate as the photograph shows it (camera at the place's own viewpoint) */

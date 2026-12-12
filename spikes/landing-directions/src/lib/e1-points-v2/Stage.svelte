@@ -42,6 +42,8 @@
 	const EARLY = 0.2;
 	/** how far the camera travels sideways between two places */
 	const PAN = 2.6;
+	/** how far (px) the first place's chart keeps from its words: beside a line, and over and under it */
+	const CLEAR: [number, number] = [24, 16];
 	const start = (i: number) => OPEN + i * (HOLD + MOVE);
 	const END = start(N - 1) + HOLD;
 	const LEN = END + 0.12;
@@ -250,10 +252,42 @@
 
 		let full: Rect = { x: 0, y: 0, w: 1, h: 1 };
 		let wordRects: Rect[] = [], doorRects: Rect[] = [], openRect: Rect = full;
-		let headH = 64, railY = 0;
+		let headH = 64, railY = 0, nudge = 0;
 		const within = (el: HTMLElement, o: DOMRect): Rect => {
 			const r = el.getBoundingClientRect();
 			return { x: r.left - o.left, y: r.top - o.top, w: r.width, h: r.height };
+		};
+		/** the words as they are laid out, a box for each line of each of their texts */
+		const linesOf = (el: HTMLElement, o: DOMRect): Rect[] => {
+			const out: Rect[] = [];
+			const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+			const range = document.createRange();
+			for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+				if (!n.textContent?.trim()) continue;
+				range.selectNodeContents(n);
+				for (const r of range.getClientRects()) if (r.width > 1 && r.height > 1) out.push({ x: r.left - o.left, y: r.top - o.top, w: r.width, h: r.height });
+			}
+			return out;
+		};
+		/** how far the view of the first place moves right so that its chart keeps clear of its words, line by line:
+		 *  where the window is narrower than the view was made for, the chart (in the middle of it) comes over them.
+		 *  No further than the chart's far end stays in, and the picture still reaches the left edge */
+		const nudgeOf = (o: DOMRect) => {
+			const def = placeOf(ids[0]), pose = def.work.wide;
+			if (!def.edge || kind !== 'wide') return 0;
+			const f = frameOf(def, eng.plateOf(ids[0]), kind, full, pose).photo;
+			// where the lines stand once the words have risen into place
+			const rise = words[0].style.transform;
+			words[0].style.transform = 'none';
+			const lines = linesOf(words[0], o);
+			words[0].style.transform = rise;
+			let need = 0;
+			for (const l of lines) {
+				const u = def.edge((l.y - CLEAR[1] - f.y) / f.h, (l.y + l.h + CLEAR[1] - f.y) / f.h);
+				if (u < Infinity) need = Math.max(need, l.x + l.w + CLEAR[0] - (f.x + u * f.w));
+			}
+			const end = f.x + (pose.keep?.[1] ?? 1) * f.w;
+			return Math.max(0, Math.min(need, full.w * 0.985 - end, -f.x));
 		};
 		const size = () => {
 			const w = pin.clientWidth, h = pin.clientHeight;
@@ -266,6 +300,7 @@
 			openRect = within(open, o);
 			railY = within(rail, o).y;
 			headH = parseFloat(getComputedStyle(track).getPropertyValue('--head')) || 64;
+			nudge = nudgeOf(o);
 			const def = placeOf(ids[0]);
 			const f = frameOf(def, eng.plateOf(ids[0]), kind, full, def.arrive).photo;
 			photo.style.left = `${f.x}px`;
@@ -355,6 +390,7 @@
 				const k = clamp01(u / 0.42);
 				const pose = mixPose(def.arrive, def.work[kind], k * k * (3 - 2 * k));
 				pose.cam[0] += PAN * (smooth(0, 1, out) - (1 - smooth(0, 1, into)));
+				if (i === 0) pose.nudge = nudge * (pose.hold ?? 0);
 				const view: View = {
 					id: ids[i],
 					rect: full,
@@ -425,7 +461,7 @@
 				const src = still(ids[i], door ? 'door' : small ? 'tall' : 'wide');
 				if (el.getAttribute('src') !== src) el.src = src;
 				// a wide still is cropped where its way says (else about its middle)
-				el.style.objectPosition = door || small ? '' : stillCrop(id, false, v.rect);
+				el.style.objectPosition = door || small ? '' : stillCrop(id, false, v.rect, v.pose.nudge);
 				Object.assign(el.style, { left: `${v.rect.x}px`, top: `${v.rect.y}px`, width: `${v.rect.w}px`, height: `${v.rect.h}px` });
 			});
 

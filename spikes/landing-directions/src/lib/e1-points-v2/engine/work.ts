@@ -247,6 +247,46 @@ const likely = (q: number): RGBA => {
 	return [0, 1, 2, 3].map((i) => Math.round(LIKELY[i] + (UNLIKELY[i] - LIKELY[i]) * t)) as RGBA;
 };
 
+/** the past's value at a share r of its way (0 its start, 1 now) */
+const pastAt = (r: number) => 0.27 + 0.24 * smoothstep(0.05, 0.95, r) + 0.024 * Math.sin(r * 9.1 + 0.6) + 0.012 * Math.sin(r * 23.0 + 1.1);
+/** how many stretches a future is made of */
+const K = 12;
+const shape = (now: number, tau: number, o: { mid: number; spread: number }, z: number, w: number) =>
+	now + (o.mid - now) * (1 - (1 - tau) * (1 - tau)) + o.spread * Math.sqrt(tau) * (0.8 * z + 0.6 * w);
+/** M futures from `now`: each its place in the spread (evenly through the bell) and its own wander, as its values at
+ *  K + 1 knots over the futures' time */
+const knots = (M: number, now: number, o: { mid: number; spread: number }) =>
+	Array.from({ length: M }, (_, i) => probit((i + 0.5) / M)).map((z, i) => {
+		const r = mulberry32(101 + i);
+		let w = 0;
+		return Array.from({ length: K + 1 }, (_, j) => {
+			if (j > 0) w += gauss(r);
+			return shape(now, j / K, o, z, j > 0 ? w / Math.sqrt(j) : 0);
+		});
+	});
+/** the value of a future (Catmull-Rom through its knots) at a share s of the futures' time */
+const valueAt = (ys: number[], s: number) => {
+	const f = Math.min(K - 1e-6, s * K), j = Math.floor(f), t = f - j;
+	const m = (k: number) => (ys[Math.min(K, k + 1)] - ys[Math.max(0, k - 1)]) / (k === 0 || k === K ? 1 : 2);
+	const b0 = ys[j], b1 = ys[j] + m(j) / 3, b2 = ys[j + 1] - m(j + 1) / 3, b3 = ys[j + 1], v = 1 - t;
+	return v * v * v * b0 + 3 * v * v * t * b1 + 3 * v * t * t * b2 + t * t * t * b3;
+};
+
+/** `spread`: the chart's left edge on the plate — for a band of the plate's heights [v0, v1], the least u at which
+ *  the past or one of the futures runs through it (Infinity where none does) */
+export function chartLeft(o: ChartSpec): (v0: number, v1: number) => number {
+	const xn = (o.un - o.u0) / (o.u1 - o.u0), now = pastAt(1);
+	const pts: [number, number][] = [];
+	const at = (x: number, y: number) => pts.push([o.u0 + x * (o.u1 - o.u0), o.base - y * (o.base - o.top)]);
+	for (let i = 0; i <= 96; i++) at((i / 96) * xn, pastAt(i / 96));
+	for (const ys of knots(o.futures, now, FUTURE)) for (let i = 0; i <= 96; i++) at(xn + (i / 96) * (1 - xn), valueAt(ys, i / 96));
+	return (v0, v1) => {
+		let u = Infinity;
+		for (const [pu, pv] of pts) if (pv >= v0 && pv <= v1 && pu < u) u = pu;
+		return u;
+	};
+}
+
 export function outlook(cloud: Cloud, wins: Win[], seed: number, o: ChartSpec, look: Look, way: Outlook): FlowData {
 	const rand = mulberry32(seed);
 	const fl = new Flow();
@@ -271,10 +311,7 @@ export function outlook(cloud: Cloud, wins: Win[], seed: number, o: ChartSpec, l
 
 	// the past: each time a window changes, a sample leaves it for the tip of the line; they land in the line's
 	// order, so that it grows from its tip without gaps (a later one may fly a little longer)
-	const pastY = (x: number) => {
-		const r = x / xn;
-		return 0.27 + 0.24 * smoothstep(0.05, 0.95, r) + 0.024 * Math.sin(r * 9.1 + 0.6) + 0.012 * Math.sin(r * 23.0 + 1.1);
-	};
+	const pastY = (x: number) => pastAt(x / xn);
 	const now = pastY(xn);
 	const events: { t: number; win: Win }[] = [];
 	for (const win of wins) for (let t = win.a; t < PAST_END - 1.3; t += win.b) events.push({ t, win });
@@ -336,29 +373,8 @@ function run(fl: Flow, pieces: { p: [V3, V3, V3, V3]; ca: RGBA; cb: RGBA; len: n
  *  In `spread` it opens as soon as the past has arrived (at `reached`), each dot coloured by how far out it is
  *  drawn among the futures at its time */
 function fan(fl: Flow, P: At, xn: number, now: number, size: number, across: (a: number, b: number) => number, change: Change, rand: Rand, way: Outlook, wins: Win[], cloud: Cloud, zf: number, M: number, rs: number, reached: number) {
-	const K = 12;
-	const shape = (tau: number, o: { mid: number; spread: number }, z: number, w: number) =>
-		now + (o.mid - now) * (1 - (1 - tau) * (1 - tau)) + o.spread * Math.sqrt(tau) * (0.8 * z + 0.6 * w);
-	// each future: its place in the spread (evenly through the bell) and its own wander
-	const zs = Array.from({ length: M }, (_, i) => probit((i + 0.5) / M));
-	const knots = (o: { mid: number; spread: number }) =>
-		zs.map((z, i) => {
-			const r = mulberry32(101 + i);
-			let w = 0;
-			return Array.from({ length: K + 1 }, (_, j) => {
-				if (j > 0) w += gauss(r);
-				return shape(j / K, o, z, j > 0 ? w / Math.sqrt(j) : 0);
-			});
-		});
-	/** the value of a future (Catmull-Rom through its knots) at a share s of the futures' time */
-	const valueAt = (ys: number[], s: number) => {
-		const f = Math.min(K - 1e-6, s * K), j = Math.floor(f), t = f - j;
-		const m = (k: number) => (ys[Math.min(K, k + 1)] - ys[Math.max(0, k - 1)]) / (k === 0 || k === K ? 1 : 2);
-		const b0 = ys[j], b1 = ys[j] + m(j) / 3, b2 = ys[j + 1] - m(j + 1) / 3, b3 = ys[j + 1], v = 1 - t;
-		return v * v * v * b0 + 3 * v * v * t * b1 + 3 * v * t * t * b2 + t * t * t * b3;
-	};
 	const xOf = (s: number) => xn + s * (1 - xn);
-	const before = knots(FUTURE), after = knots(KEPT);
+	const before = knots(M, now, FUTURE), after = knots(M, now, KEPT);
 	const n = across(xn, 1);
 	const decide = way === 'act';
 	const spread = way === 'spread';

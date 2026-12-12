@@ -5,7 +5,7 @@ import { readingOf } from '../readings.svelte.js';
 import { EYE, mulberry32, type Cloud, type Win } from './cloud.js';
 import type { FlowData } from './gl.js';
 import { facade, facadeTall, hall, plaza, type Lattice } from './windows.js';
-import { DECIDE, GATHER, ground, heat, none, outlook, piles, signals, SPREAD_CYCLE, SPREAD_STILL, WAVE, wire, type ChartSpec, type Look, type Net, type Outlook, type PileSpec } from './work.js';
+import { chartLeft, DECIDE, GATHER, ground, heat, none, outlook, piles, signals, SPREAD_CYCLE, SPREAD_STILL, WAVE, wire, type ChartSpec, type Look, type Net, type Outlook, type PileSpec } from './work.js';
 
 /** wide: the stage and the opening of an area's page on a wide window · phone: the same on a
  *  phone · door: the small view of a place (the row of doors, the tiles) */
@@ -24,6 +24,8 @@ export type Pose = {
 	 *  how fully that holds (a pose on its way from one without it) */
 	keep?: [number, number, number];
 	hold?: number;
+	/** px the view moves right after that, so that a chart keeps clear of the words beside it (Stage) */
+	nudge?: number;
 };
 
 export type Plate = { file: string; aspect: number; horizon: number; rows: number };
@@ -62,6 +64,9 @@ export type Place = {
 	build: (cloud: Cloud, kind: Kind, w: { wins: Win[]; net?: Net }, look: Look, head: boolean) => FlowData;
 	/** a film whose moving light the place's dots carry (its name without the ending) */
 	video?: string;
+	/** the stage's chart, where it has one that must keep clear of the place's words: its left edge on the plate
+	 *  (work.ts chartLeft) */
+	edge?: (v0: number, v1: number) => number;
 	/** a place that can be seen in more than one way: the address names one (`?key=way`), the first is
 	 *  shown without one (readings.svelte.ts names them); what each of the other ways changes */
 	readings?: { each: Record<string, Partial<Place>> };
@@ -192,6 +197,7 @@ const spreadWay = (l: Layout): Partial<Place> => ({
 	dim: [0, 0, 0],
 	work: { ...l.work, wide: { ...l.work.wide, keep: keepOf(l.chart.wide) } },
 	head: { ...l.head, wide: { ...l.head.wide, keep: keepOf(l.chart.headWide) } },
+	edge: chartLeft(l.chart.wide),
 	build: (cloud, _kind, w, look, head) => {
 		const tall = cloud.aspect < 1;
 		const c = head ? (tall ? l.chart.headTall : l.chart.headWide) : tall ? l.chart.tall : l.chart.wide;
