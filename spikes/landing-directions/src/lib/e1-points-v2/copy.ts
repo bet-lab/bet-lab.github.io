@@ -3,6 +3,12 @@
 import type { Lang, Text, TopicId } from '#lib/site/topics.js';
 import { readingOf } from './readings.svelte.js';
 
+/** the spread outlook over the roof, for those who cannot see the picture */
+const SPREAD: Text = {
+	en: 'Over the roof of a building at night, a line drawn from its lit windows runs up to now and at once opens into many possible futures that spread wider with time; the likely ones in the middle glow brightest and closest together, and the unlikely ones further out grow faint.',
+	ko: '밤 건물의 지붕 위로, 불 켜진 창에서 이어진 선이 지금까지 오고 곧바로 여러 갈래의 미래로 퍼지며 갈수록 넓어집니다. 가능성이 큰 가운데 갈래는 가장 밝고 촘촘하며, 바깥 갈래일수록 옅어집니다.'
+};
+
 export const say = {
 	/** what each place's dots are doing, for those who cannot see the picture */
 	scenes: {
@@ -27,8 +33,12 @@ export const say = {
 			ko: '폭풍이 부는 밤의 낮은 건물과 높은 건물. 돌풍에 비가 몰려 지나가고, 낮은 건물 지붕의 김이 높은 건물 앞으로 날려 가며, 불 켜진 방에서는 사람이 책상에서 일합니다.'
 		}
 	} satisfies Record<TopicId, Text>,
-	/** the same, for a place shown another way than its first (readings.svelte.ts) */
+	/** the same, for a place shown another way than its first (readings.svelte.ts); the three ways of setting
+	 *  the spread outlook show the same thing */
 	ways: {
+		'probabilistic-centred': SPREAD,
+		'probabilistic-across': SPREAD,
+		'probabilistic-block': SPREAD,
 		'probabilistic-forecast': {
 			en: 'Over the roof of a building at night, a line drawn from its lit windows runs up to now; from now on it opens into many possible futures that spread wider with time, and those that rise over a limit line glow red.',
 			ko: '밤 건물의 지붕 위로, 불 켜진 창에서 이어진 선이 지금까지 옵니다. 지금부터는 여러 갈래의 미래로 퍼지며 갈수록 넓어지고, 한계선을 넘는 갈래는 붉게 빛납니다.'

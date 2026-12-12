@@ -205,8 +205,10 @@ export function piles(cloud: Cloud, wins: Win[], seed: number, o: PileSpec, look
 
 /** The other ways of the first place: the building's load as a line over its roof. The windows write its
  *  past; from now on it is not one line but many that may come (forecast), a decision taken now that keeps
- *  them under the limit (act), or a tree of choices and chances whose risky side is cut away (branch). */
-export type Outlook = 'forecast' | 'act' | 'branch';
+ *  them under the limit (act), or a tree of choices and chances whose risky side is cut away (branch). In
+ *  `spread` there is no limit and no decision: the moment the past reaches now it opens into the futures, the
+ *  likely ones in the middle bright and close together, the unlikely ones further out fainter. */
+export type Outlook = 'forecast' | 'act' | 'branch' | 'spread';
 /** Where the chart stands: its time from u0 (the start of the past) through un (now) to u1, its value from
  *  `base` (a height of the plate, on the roof) up to `top`, how much nearer than the facade it is (a share of
  *  its distance), how many futures a fan holds and how big the running dots are (fewer and smaller where the
@@ -217,6 +219,11 @@ export type ChartSpec = { u0: number; un: number; u1: number; base: number; top:
  *  dots start to run along them; DECIDE is when the decision is taken */
 const PAST_END = 4.9, NOW_AT = 5.2, LIMIT_AT = 5.7, OPEN: [number, number] = [6.1, 9.1], RUN_AT = 8.2;
 export const DECIDE = 10.6;
+/** the clock of `spread`, counted from the moment the last of the past lands (about 4.6–5.0 s): the futures
+ *  open over SPREAD (the near ones first) and dots run along them from SPREAD_RUN */
+const SPREAD: [number, number] = [0.05, 2.35], SPREAD_RUN = 0.45;
+/** the moment the stills of `spread` are taken and its clock starts over (s) */
+export const SPREAD_STILL = 9.4, SPREAD_CYCLE = 17;
 /** the limit, the load now, and where the futures end up on average and how widely (as values 0…1) */
 const LIMIT = 0.76;
 const FUTURE = { mid: 0.63, spread: 0.15 }, KEPT = { mid: 0.45, spread: 0.075 };
@@ -229,6 +236,70 @@ const TAKEN: RGBA = [244, 204, 140, 230];
 const TRACE: RGBA = [150, 162, 184, 110];
 const LIMIT_LINE: RGBA = [226, 232, 242, 220];
 const WARM: RGBA = [250, 216, 160, 250];
+/** `spread`: one warm colour, as the past's, full in the middle of the futures and fading toward a dim grey at
+ *  their edges, so that the bright band reads as how sure the outlook is (its width as the uncertainty) */
+const LIKELY: RGBA = [255, 220, 166, 240];
+const UNLIKELY: RGBA = [124, 120, 114, 62];
+/** how far out a dot of the futures stands where it is drawn (0 the middle of the futures there, 1 the
+ *  outermost there) → its colour */
+const likely = (q: number): RGBA => {
+	const t = Math.pow(Math.min(1, Math.max(0, q)), 0.85);
+	return [0, 1, 2, 3].map((i) => Math.round(LIKELY[i] + (UNLIKELY[i] - LIKELY[i]) * t)) as RGBA;
+};
+
+/** the past's value at a share r of its way (0 its start, 1 now) */
+const pastAt = (r: number) => 0.27 + 0.24 * smoothstep(0.05, 0.95, r) + 0.024 * Math.sin(r * 9.1 + 0.6) + 0.012 * Math.sin(r * 23.0 + 1.1);
+/** how many stretches a future is made of */
+const K = 12;
+const shape = (now: number, tau: number, o: { mid: number; spread: number }, z: number, w: number) =>
+	now + (o.mid - now) * (1 - (1 - tau) * (1 - tau)) + o.spread * Math.sqrt(tau) * (0.8 * z + 0.6 * w);
+/** M futures from `now`: each its place in the spread (evenly through the bell) and its own wander, as its values at
+ *  K + 1 knots over the futures' time */
+const knots = (M: number, now: number, o: { mid: number; spread: number }) =>
+	Array.from({ length: M }, (_, i) => probit((i + 0.5) / M)).map((z, i) => {
+		const r = mulberry32(101 + i);
+		let w = 0;
+		return Array.from({ length: K + 1 }, (_, j) => {
+			if (j > 0) w += gauss(r);
+			return shape(now, j / K, o, z, j > 0 ? w / Math.sqrt(j) : 0);
+		});
+	});
+/** the value of a future (Catmull-Rom through its knots) at a share s of the futures' time */
+const valueAt = (ys: number[], s: number) => {
+	const f = Math.min(K - 1e-6, s * K), j = Math.floor(f), t = f - j;
+	const m = (k: number) => (ys[Math.min(K, k + 1)] - ys[Math.max(0, k - 1)]) / (k === 0 || k === K ? 1 : 2);
+	const b0 = ys[j], b1 = ys[j] + m(j) / 3, b2 = ys[j + 1] - m(j + 1) / 3, b3 = ys[j + 1], v = 1 - t;
+	return v * v * v * b0 + 3 * v * v * t * b1 + 3 * v * t * t * b2 + t * t * t * b3;
+};
+
+/** `spread`: the chart's left edge on the plate — for a band of the plate's heights [v0, v1], the least u at which
+ *  the past or one of the futures runs through it (Infinity where none does). An approximation: each is taken as
+ *  a line through 97 points of it, with the same functions that place its dots, and clipped to the band, so that a
+ *  band which grazes a turn between two of those points finds it all but the chord's sag; u is where a dot's middle
+ *  is — the dots' size and the running dots' Bézier pieces are left to the margin the caller gives the band. */
+export function chartLeft(o: ChartSpec): (v0: number, v1: number) => number {
+	const xn = (o.un - o.u0) / (o.u1 - o.u0), now = pastAt(1);
+	const at = (x: number, y: number): [number, number] => [o.u0 + x * (o.u1 - o.u0), o.base - y * (o.base - o.top)];
+	const lines = [Array.from({ length: 97 }, (_, i) => at((i / 96) * xn, pastAt(i / 96)))];
+	for (const ys of knots(o.futures, now, FUTURE)) lines.push(Array.from({ length: 97 }, (_, i) => at(xn + (i / 96) * (1 - xn), valueAt(ys, i / 96))));
+	return (v0, v1) => {
+		let u = Infinity;
+		for (const line of lines)
+			for (let i = 1; i < line.length; i++) {
+				const [ua, va] = line[i - 1], [ub, vb] = line[i];
+				if (Math.max(va, vb) < v0 || Math.min(va, vb) > v1) continue;
+				// the share of the piece from a to b that lies in the band, from ta to tb
+				let ta = 0, tb = 1;
+				if (vb !== va) {
+					const t0 = (v0 - va) / (vb - va), t1 = (v1 - va) / (vb - va);
+					ta = Math.max(0, Math.min(t0, t1));
+					tb = Math.min(1, Math.max(t0, t1));
+				}
+				u = Math.min(u, ua + (ub - ua) * ta, ua + (ub - ua) * tb);
+			}
+		return u;
+	};
+}
 
 export function outlook(cloud: Cloud, wins: Win[], seed: number, o: ChartSpec, look: Look, way: Outlook): FlowData {
 	const rand = mulberry32(seed);
@@ -254,10 +325,7 @@ export function outlook(cloud: Cloud, wins: Win[], seed: number, o: ChartSpec, l
 
 	// the past: each time a window changes, a sample leaves it for the tip of the line; they land in the line's
 	// order, so that it grows from its tip without gaps (a later one may fly a little longer)
-	const pastY = (x: number) => {
-		const r = x / xn;
-		return 0.27 + 0.24 * smoothstep(0.05, 0.95, r) + 0.024 * Math.sin(r * 9.1 + 0.6) + 0.012 * Math.sin(r * 23.0 + 1.1);
-	};
+	const pastY = (x: number) => pastAt(x / xn);
 	const now = pastY(xn);
 	const events: { t: number; win: Win }[] = [];
 	for (const win of wins) for (let t = win.a; t < PAST_END - 1.3; t += win.b) events.push({ t, win });
@@ -273,6 +341,12 @@ export function outlook(cloud: Cloud, wins: Win[], seed: number, o: ChartSpec, l
 		landed = Math.max(landed, start + 0.9 + rand() * 0.4);
 		fl.add(from, plus(from, 0, rise * 0.55, (to[2] - from[2]) * 0.3), plus(to, 0, -rise * 0.1, 0), to, [start, landed - start, 0, 1], [rand(), size * 1.05, 0, 1], WARM, [246, 206, 146, 235]);
 	}
+	if (way === 'spread') {
+		// no lines: the last of the past held bright, and the futures open from it at once
+		dot(P(xn, now), 1.7, [255, 226, 176, 255], landed, 0.3);
+		fan(fl, P, xn, now, size, across, change, rand, way, wins, cloud, zf, o.futures, size * o.runner, landed);
+		return fl.data();
+	}
 	// now: a faint upright line, the last of the past held bright; the limit across the futures
 	const nu = Math.round(across(0, 1) * 0.45);
 	for (let i = 0; i <= nu; i++) dot(P(xn, (i / nu) * (LIMIT + 0.1)), 0.75, [200, 210, 226, 120], NOW_AT + (i / nu) * 0.5);
@@ -281,7 +355,7 @@ export function outlook(cloud: Cloud, wins: Win[], seed: number, o: ChartSpec, l
 	for (let i = 0; i <= nl; i++) dot(P(xn + (i / nl) * (1 - xn), LIMIT), 0.95, LIMIT_LINE, LIMIT_AT + (i / nl) * 0.7);
 
 	if (way === 'branch') branch(fl, P, xn, now, size, across, change, rand, size * o.runner);
-	else fan(fl, P, xn, now, size, across, change, rand, way, wins, cloud, zf, o.futures, size * o.runner);
+	else fan(fl, P, xn, now, size, across, change, rand, way, wins, cloud, zf, o.futures, size * o.runner, 0);
 	return fl.data();
 }
 
@@ -309,39 +383,48 @@ function run(fl: Flow, pieces: { p: [V3, V3, V3, V3]; ca: RGBA; cb: RGBA; len: n
 }
 
 /** many futures from now, a fan that widens with time; some cross the limit. In `act` a decision taken now
- *  brings every one of them down and closer together, under the limit, and the fan that was is left as a trace */
-function fan(fl: Flow, P: At, xn: number, now: number, size: number, across: (a: number, b: number) => number, change: Change, rand: Rand, way: Outlook, wins: Win[], cloud: Cloud, zf: number, M: number, rs: number) {
-	const K = 12;
-	const shape = (tau: number, o: { mid: number; spread: number }, z: number, w: number) =>
-		now + (o.mid - now) * (1 - (1 - tau) * (1 - tau)) + o.spread * Math.sqrt(tau) * (0.8 * z + 0.6 * w);
-	// each future: its place in the spread (evenly through the bell) and its own wander
-	const zs = Array.from({ length: M }, (_, i) => probit((i + 0.5) / M));
-	const knots = (o: { mid: number; spread: number }) =>
-		zs.map((z, i) => {
-			const r = mulberry32(101 + i);
-			let w = 0;
-			return Array.from({ length: K + 1 }, (_, j) => {
-				if (j > 0) w += gauss(r);
-				return shape(j / K, o, z, j > 0 ? w / Math.sqrt(j) : 0);
-			});
-		});
-	/** the value of a future (Catmull-Rom through its knots) at a share s of the futures' time */
-	const valueAt = (ys: number[], s: number) => {
-		const f = Math.min(K - 1e-6, s * K), j = Math.floor(f), t = f - j;
-		const m = (k: number) => (ys[Math.min(K, k + 1)] - ys[Math.max(0, k - 1)]) / (k === 0 || k === K ? 1 : 2);
-		const b0 = ys[j], b1 = ys[j] + m(j) / 3, b2 = ys[j + 1] - m(j + 1) / 3, b3 = ys[j + 1], v = 1 - t;
-		return v * v * v * b0 + 3 * v * v * t * b1 + 3 * v * t * t * b2 + t * t * t * b3;
-	};
+ *  brings every one of them down and closer together, under the limit, and the fan that was is left as a trace.
+ *  In `spread` it opens as soon as the past has arrived (at `reached`), each dot coloured by how far out it is
+ *  drawn among the futures at its time */
+function fan(fl: Flow, P: At, xn: number, now: number, size: number, across: (a: number, b: number) => number, change: Change, rand: Rand, way: Outlook, wins: Win[], cloud: Cloud, zf: number, M: number, rs: number, reached: number) {
 	const xOf = (s: number) => xn + s * (1 - xn);
-	const before = knots(FUTURE), after = knots(KEPT);
+	const before = knots(M, now, FUTURE), after = knots(M, now, KEPT);
 	const n = across(xn, 1);
 	const decide = way === 'act';
+	const spread = way === 'spread';
+	const open: [number, number] = spread ? [reached + SPREAD[0], reached + SPREAD[1]] : OPEN;
+	/** `spread`: how far out a future is drawn at a share s of the time, 0 (the middle of all the futures there)
+	 *  to 1 (the outermost there) — by where it is, not by its place in the bell, as each also wanders; near now,
+	 *  where they all start together, it counts for little. The middle (the median) and the reach to the
+	 *  outermost are taken at 49 times and read between them, so that the colour runs smoothly along a future */
+	const outer = (() => {
+		if (!spread) return () => 0;
+		const G = 48, mid: number[] = [], half: number[] = [];
+		for (let g = 0; g <= G; g++) {
+			const vs = before.map((y) => valueAt(y, g / G)).sort((a, b) => a - b);
+			const n = vs.length, m = n % 2 ? vs[n >> 1] : (vs[n / 2 - 1] + vs[n / 2]) / 2;
+			mid.push(m);
+			half.push(Math.max(1e-6, m - vs[0], vs[n - 1] - m));
+		}
+		return (ys: number[], s: number) => {
+			const x = Math.min(G, Math.max(0, s * G)), g = Math.min(G - 1, Math.floor(x)), f = x - g;
+			const m = mid[g] + (mid[g + 1] - mid[g]) * f, h = half[g] + (half[g + 1] - half[g]) * f;
+			return Math.min(1, Math.abs(valueAt(ys, s) - m) / h) * smoothstep(0, 0.12, s);
+		};
+	})();
 	before.forEach((ys, i) => {
-		const crosses = Array.from({ length: n + 1 }, (_, k) => valueAt(ys, k / n)).some((y) => y > LIMIT);
+		const crosses = !spread && Array.from({ length: n + 1 }, (_, k) => valueAt(ys, k / n)).some((y) => y > LIMIT);
 		for (let k = 1; k <= n; k++) {
 			// a little off the step, so the futures do not stand in columns
 			const s = Math.min(1, (k + (rand() - 0.5) * 0.7) / n), y = valueAt(ys, s);
-			const at = OPEN[0] + s * (OPEN[1] - OPEN[0]) + rand() * 0.3;
+			const at = open[0] + s * (open[1] - open[0]) + rand() * (spread ? 0.2 : 0.3);
+			if (spread) {
+				// the futures themselves a little dimmer than the dots that run along them, so that where they lie
+				// close (in the middle, and everywhere in a small view) they do not run together into white
+				const q = outer(ys, s), c = likely(q), col: RGBA = [c[0], c[1], c[2], Math.round(c[3] * 0.7)];
+				fl.add(P(xOf(s), y), P(xOf(s), y), P(xOf(s), y), P(xOf(s), y), [at, 0.45, 0, 1], [rand(), size * (1 - 0.28 * q), 0, 1], col, col);
+				continue;
+			}
 			const col = riskOf(y, crosses, PATH);
 			if (!decide) {
 				fl.add(P(xOf(s), y), P(xOf(s), y), P(xOf(s), y), P(xOf(s), y), [at, 0.5, 0, 1], [rand(), size * (y > LIMIT ? 1.15 : 0.9), 0, 1], col, col);
@@ -365,6 +448,18 @@ function fan(fl: Flow, P: At, xn: number, now: number, size: number, across: (a:
 				};
 			});
 		const bright = (c: RGBA): RGBA => [Math.min(255, c[0] + 40), Math.min(255, c[1] + 36), Math.min(255, c[2] + 30), 255];
+		if (spread) {
+			// the runners take the colour of where they run, a little brighter: bright in the middle, faint out at the edge
+			const lit = (q: number): RGBA => {
+				const c = likely(q);
+				return [Math.min(255, c[0] + 24), Math.min(255, c[1] + 22), Math.min(255, c[2] + 18), Math.min(255, Math.round(c[3] * 1.04))];
+			};
+			const lane = pieces(ys, PATH, false).map((p, j) => ({ ...p, ca: lit(outer(ys, j / K)), cb: lit(outer(ys, (j + 1) / K)) }));
+			let qm = 0;
+			for (let j = 0; j < K; j++) qm += outer(ys, (j + 0.5) / K) / K;
+			for (let r = 0; r < 2; r++) run(fl, lane, reached + SPREAD_RUN, 0, 3.4, 4.4, rs * (1 - 0.25 * qm), rand);
+			return;
+		}
 		for (let r = 0; r < 2; r++) {
 			run(fl, pieces(ys, bright(PATH), crosses), RUN_AT, decide ? DECIDE + 0.3 : 0, 3.4, 4.4, rs, rand);
 			// on the kept ones once they have come down near now (the far end is still on its way)

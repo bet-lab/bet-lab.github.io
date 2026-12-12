@@ -3,7 +3,7 @@
 import { getContext, setContext } from 'svelte';
 import { asset, resolve } from '$app/paths';
 import type { Lang, TopicId } from '#lib/site/topics.js';
-import { READINGS, readingOf } from './readings.svelte.js';
+import { READINGS, readingOf, type Crop } from './readings.svelte.js';
 
 export const ROOT = '/sites/betlab/e1-points-v2/';
 const KEY = Symbol('e1-points-v2');
@@ -54,10 +54,53 @@ export const still = (id: TopicId, cut: 'door' | 'wide' | 'tall', head = false) 
 	return media(`${own ? 'head-' : ''}${cut}-${id}${v && v !== READINGS[id]?.first ? `-${v}` : ''}.webp`);
 };
 
-/** Whether a wide still of a place keeps its right end where a narrower frame crops it (else its middle). */
-export const stillRight = (id: TopicId) => {
+/** The shape of every wide still (1920 × 1056). */
+export const WIDE = 1920 / 1056;
+
+/** How a wide still of a place is cropped (readings.svelte.ts `crop`), or nothing for its middle. */
+export const cropOf = (id: TopicId, head = false): Crop | undefined => {
 	const v = readingOf(id);
-	return !!v && !!READINGS[id]?.right?.includes(v);
+	if (!v) return undefined;
+	const own = head && !!READINGS[id]?.heads?.includes(v);
+	return READINGS[id]?.crop?.[own ? 'head' : 'stage']?.[v];
+};
+
+/** Where a wide still of a place that is cropped by its chart (`span`) stands in a frame of this size: how far its
+ *  left part is cut off (px), and the least that can be — its far end kept, and the frame still covered. */
+const stillAt = (c: Crop, box: { w: number; h: number }) => {
+	// the still as cover draws it (as wide as the frame or as tall, whichever is more), moved as little from its
+	// middle as keeps the chart whole, and where it cannot, so far that its far end stays
+	if (!('span' in c)) return null;
+	const iw = Math.max(box.w, box.h * WIDE), least = Math.max(0, c.span[1] * iw - box.w);
+	return { x: Math.max(least, Math.min((iw - box.w) / 2, c.span[0] * iw)), least };
+};
+
+/** The object-position of a wide still of a place in a frame of this size ('' for its middle); `nudge`: px the
+ *  picture moves right, as the dots' view does where its chart keeps clear of the words (frameOf; never more than
+ *  `stillSlack` gives). */
+export const stillCrop = (id: TopicId, head: boolean, box: { w: number; h: number }, nudge = 0) => {
+	const c = cropOf(id, head);
+	if (!c) return '';
+	if ('at' in c) return box.w >= box.h && c.at !== 50 ? `${c.at}% 50%` : '';
+	const s = stillAt(c, box)!;
+	return `${(-Math.max(s.least, s.x - nudge)).toFixed(1)}px 50%`;
+};
+
+/** Where the whole wide still of a place's stage lies in a frame of this size (px from the frame's corner), as
+ *  `stillCrop` places it with no nudge — for a view that goes further than the crop can follow (Stage `far`),
+ *  which draws the still uncut there and moves it, so that what the crop would leave out comes in with it. */
+export const stillRect = (id: TopicId, box: { w: number; h: number }) => {
+	const iw = Math.max(box.w, box.h * WIDE), ih = iw / WIDE, c = cropOf(id, false);
+	const s = c && 'span' in c ? stillAt(c, box) : null;
+	const x = s ? -Math.max(s.least, s.x) : c && 'at' in c && box.w >= box.h ? ((box.w - iw) * c.at) / 100 : (box.w - iw) / 2;
+	return { x, y: (box.h - ih) / 2, w: iw, h: ih };
+};
+
+/** How far right the wide still of a place's stage can move in a frame of this size (0 for one that is not cropped
+ *  by its chart): the dots' view moves no further, so that the two stay together. */
+export const stillSlack = (id: TopicId, box: { w: number; h: number }) => {
+	const c = cropOf(id, false), s = c && stillAt(c, box);
+	return s ? s.x - s.least : 0;
 };
 
 /** Where a tool of the lab stands on the Software page (the head line's Software panel links there). */

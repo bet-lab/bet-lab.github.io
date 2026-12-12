@@ -14,13 +14,14 @@
 	import { MediaQuery } from 'svelte/reactivity';
 	import { t } from '#lib/site/copy.js';
 	import { topics } from '#lib/site/topics.js';
-	import { getSite, media, still, stillRight } from './context.js';
+	import { getSite, media, still, stillCrop, stillRect, stillSlack } from './context.js';
 	import { sceneOf, say } from './copy.js';
 	import Doors from './Doors.svelte';
-	import { frameOf, Points, watchRatio, type View } from './engine/engine.js';
+	import { DRAWN, frameOf, IDLE, Points, watchRatio, type View } from './engine/engine.js';
 	import type { Rect } from './engine/gl.js';
 	import { GRAIN } from './engine/grain.js';
 	import { placeOf, type Kind, type Pose } from './engine/places.js';
+	import { keep as ways } from './readings.svelte.js';
 
 	let { children }: { children?: Snippet } = $props();
 
@@ -42,6 +43,13 @@
 	const EARLY = 0.2;
 	/** how far the camera travels sideways between two places */
 	const PAN = 2.6;
+	/** how far (px) the first place's chart keeps from its words: beside a line, and over and under it */
+	const CLEAR: [number, number] = [24, 16];
+	/** where in a place's stretch its words come in (from, full), and by when its view has come from the
+	 *  photograph's into its own */
+	const WORDS: [number, number] = [0.24, 0.38], ARRIVE = 0.42;
+	/** px the words rise through as they come in */
+	const RISE = 12;
 	const start = (i: number) => OPEN + i * (HOLD + MOVE);
 	const END = start(N - 1) + HOLD;
 	const LEN = END + 0.12;
@@ -180,6 +188,26 @@
 		const ctl = new AbortController();
 		// a place that has only now come in takes its time from where the page stands, once
 		const fresh: Record<string, boolean> = {};
+		// The four doors that stand up at the end: whether each has been in sight, and when it last went out of
+		// sight — on its own (too faint to draw, under the head line or the sheet), folded away with the others, or
+		// with the whole stage (covered by the sheet, scrolled away), one absence across all of these, timed by the
+		// clock on the wall (a hidden tab draws no frames, and the time it is away counts too). Back after less than
+		// the engine waits before it starts a place over, a door was still in sight and runs on as it was; after
+		// that long or longer, it opens on the moment of its still that frame (its clock set to it, whatever it read), however
+		// long the doors have been opening. A door in sight when the tab is left goes on with the stage, which
+		// the hidden tab stops as a whole. Returns whether this is the frame it opens on its moment.
+		const shown: Record<string, boolean> = {};
+		const left: Record<string, number> = {};
+		const sight = (id: string, seen: boolean, now: number) => {
+			if (!seen) {
+				left[id] ??= now;
+				return false;
+			}
+			const first = !shown[id] || (left[id] !== undefined && now - left[id] >= IDLE * 1000);
+			shown[id] = true;
+			delete left[id];
+			return first;
+		};
 		// when each place's media came in: until then (and for good, if they never come) its still
 		// stands where its dots would be drawn, and gives way to them over half a second
 		const got: Record<string, number> = {};
@@ -230,10 +258,118 @@
 
 		let full: Rect = { x: 0, y: 0, w: 1, h: 1 };
 		let wordRects: Rect[] = [], doorRects: Rect[] = [], openRect: Rect = full;
-		let headH = 64, railY = 0;
+		let headH = 64, railY = 0, recede = 1, far = false, nudge = 0, drop = 0, from0 = WORDS[0];
 		const within = (el: HTMLElement, o: DOMRect): Rect => {
 			const r = el.getBoundingClientRect();
 			return { x: r.left - o.left, y: r.top - o.top, w: r.width, h: r.height };
+		};
+		/** the words as they are laid out, a box for each line of each of their texts */
+		const linesOf = (el: HTMLElement, o: DOMRect): Rect[] => {
+			const out: Rect[] = [];
+			const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+			const range = document.createRange();
+			for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+				if (!n.textContent?.trim()) continue;
+				range.selectNodeContents(n);
+				for (const r of range.getClientRects()) if (r.width > 1 && r.height > 1) out.push({ x: r.left - o.left, y: r.top - o.top, w: r.width, h: r.height });
+			}
+			return out;
+		};
+		/** the view of a place a share u into its stretch (before it pans on to the next) */
+		const viewOf = (def: ReturnType<typeof placeOf>, u: number) => {
+			const k = clamp01(u / ARRIVE);
+			return mixPose(def.arrive, def.work[kind], k * k * (3 - 2 * k));
+		};
+		/** The first place's chart against its words, line by line (a place whose chart must keep clear of them).
+		 *  `nudge`: how far its view moves right — where the window is narrower than the view was made for, the chart
+		 *  (in the middle of it) comes over them — no further than the chart's far end stays in, the picture still
+		 *  reaches the left edge, and its still can follow. `drop`: where that is not enough (a tall window, or a low
+		 *  one), how far the view then comes down, so that the chart passes under the words — no further than its
+		 *  foot stays in. `recede`, `far`: where neither is enough (a window too low for the chart), how much further
+		 *  the picture draws back (below). `from`: where in its stretch the words come in — once the chart, on its
+		 *  way into place, keeps clear of them by half as much as it will in place, wherever they are in their rise
+		 *  (in `block` the view comes down through their lines). */
+		const clearOf = (o: DOMRect) => {
+			const def = placeOf(ids[0]), chart = def.clear, pose = def.work.wide;
+			if (!chart || kind !== 'wide') return { recede: 1, far: false, nudge: 0, drop: 0, from: WORDS[0] };
+			const plate = eng.plateOf(ids[0]);
+			// where the lines stand once the words have risen into place
+			const rise = words[0].style.transform;
+			words[0].style.transform = 'none';
+			const lines = linesOf(words[0], o);
+			words[0].style.transform = rise;
+			const photo = (p: Pose) => frameOf(def, plate, kind, full, p).photo;
+			/** in a view: the least distance from a line's end to the chart beside it — `low`: px the lines may stand
+			 *  below where they rest; `bx`, `by`: px any point of the chart may be, sideways and up or down, from where
+			 *  this view puts it */
+			const gap = (p: Pose, low = 0, bx = 0, by = 0) => {
+				const f = photo(p);
+				let g = Infinity;
+				for (const l of lines) {
+					const u = chart.left((l.y - CLEAR[1] - by - f.y) / f.h, (l.y + l.h + low + CLEAR[1] + by - f.y) / f.h);
+					if (u < Infinity) g = Math.min(g, f.x + u * f.w - bx - l.x - l.w);
+				}
+				return g;
+			};
+			const f = photo(pose), end = f.x + (pose.keep?.[1] ?? 1) * f.w;
+			let nudge = Math.max(0, Math.min(CLEAR[0] - gap(pose), full.w * 0.985 - end, -f.x, stillSlack(ids[0], full)));
+			// the least drop (2 px steps) that clears them, else the one that comes closest
+			const most = full.h - CLEAR[0] - (f.y + chart.base * f.h);
+			let drop = 0, best = -Infinity;
+			for (let d = 0; d <= most; d += 2) {
+				const g = gap({ ...pose, nudge, drop: d });
+				if (g > best) [best, drop] = [g, d];
+				if (g >= CLEAR[0]) break;
+			}
+			// a window too low for the chart: where that still leaves it over the words, or its top under the head
+			// line, the picture draws back further about the chart's upper left corner (as on a narrow window) by the
+			// least that lets it stand between the head line and 24 px above the bottom and keep clear of the words,
+			// moving right and down as far as that needs, past what the still's crop can follow (`far`: the still
+			// then moves and draws back with the dots; the picture's edges may show)
+			const topOf = (q: Rect) => q.y + (pose.keep?.[2] ?? 0) * q.h;
+			let recede = 1, far = false;
+			if (best < CLEAR[0] || topOf(photo({ ...pose, nudge, drop })) < headH) {
+				search: for (let b = 100; b >= 60; b--) {
+					const q = photo({ ...pose, back: b / 100 });
+					const lo = Math.max(0, Math.ceil(headH - topOf(q)));
+					const hi = full.h - CLEAR[0] - (q.y + chart.base * q.h);
+					const room = full.w * 0.985 - (q.x + (pose.keep?.[1] ?? 1) * q.w);
+					for (let d = lo; d <= hi; d += 2) {
+						const n = Math.max(0, CLEAR[0] - gap({ ...pose, back: b / 100, drop: d }));
+						if (n <= room) {
+							[recede, nudge, drop, far] = [b / 100, n, d, true];
+							break search;
+						}
+					}
+				}
+			}
+			const settled = { ...pose, back: recede, nudge, drop };
+			const want = Math.min(CLEAR[0], gap(settled, RISE)) / 2;
+			/** the view a share u into the stretch */
+			const STEP = 0.005;
+			const viewAt = (u: number) => {
+				const p = viewOf(def, u), k = p.hold ?? 0;
+				return Object.assign(p, { back: 1 - (1 - recede) * k, nudge: nudge * k, drop: drop * k });
+			};
+			let from = WORDS[0];
+			for (let u = ARRIVE; u > WORDS[0] + 1e-9; u -= STEP) {
+				// how far the chart goes, sideways and up or down, before the next step down — an estimate from the
+				// picture's rect at four points of the way (the draw-back can turn within it): a chart point is at
+				// u in [0, 1] and v in [-1, 1] of it (above the picture where the chart's top is), so it moves no
+				// more than the rect's corner and size together
+				const p = viewAt(u), a = photo(p);
+				let bx = 0, by = 0;
+				for (let j = 1; j <= 4; j++) {
+					const b = photo(viewAt(u - (STEP * j) / 4));
+					bx = Math.max(bx, Math.abs(a.x - b.x) + Math.abs(a.w - b.w));
+					by = Math.max(by, Math.abs(a.y - b.y) + Math.abs(a.h - b.h));
+				}
+				if (gap(p, RISE, bx, by) < want) {
+					from = Math.min(ARRIVE, u + STEP);
+					break;
+				}
+			}
+			return { recede, far, nudge, drop, from };
 		};
 		const size = () => {
 			const w = pin.clientWidth, h = pin.clientHeight;
@@ -246,6 +382,7 @@
 			openRect = within(open, o);
 			railY = within(rail, o).y;
 			headH = parseFloat(getComputedStyle(track).getPropertyValue('--head')) || 64;
+			({ recede, far, nudge, drop, from: from0 } = clearOf(o));
 			const def = placeOf(ids[0]);
 			const f = frameOf(def, eng.plateOf(ids[0]), kind, full, def.arrive).photo;
 			photo.style.left = `${f.x}px`;
@@ -265,17 +402,23 @@
 		const io = new IntersectionObserver(([e]) => (seen = e.isIntersecting), { rootMargin: '12% 0px' });
 		io.observe(track);
 
-		let raf = 0, last = performance.now(), at = -1, qa = 0, doorT = 0;
+		// last: the previous frame's time (-1 before the first: a frame's time can come before this setup ran)
+		let raf = 0, last = -1, at = -1, qa = 0;
 		const show = (el: HTMLElement, a: number, rise = 0) => {
 			el.style.opacity = a.toFixed(3);
 			el.style.visibility = a > 0.02 ? 'visible' : 'hidden';
 			if (rise) el.style.transform = `translate3d(0, ${((1 - a) * rise).toFixed(1)}px, 0)`;
 		};
+		// nothing of the stage shows, nor any door (the engine holds the clocks meanwhile)
+		const away = (now: number) => {
+			for (let i = 0; i < N - 1; i++) sight(ids[i], false, now);
+		};
 		const frame = (now: number) => {
 			raf = requestAnimationFrame(frame);
-			const dt = Math.min(0.1, (now - last) / 1000);
+			const dt = last < 0 ? 0 : Math.min(0.1, Math.max(0, (now - last) / 1000));
 			last = now;
 			if (!seen) {
+				away(now);
 				eng.hold();
 				return;
 			}
@@ -286,15 +429,18 @@
 			// and what stands on the stage goes before it reaches the head line, not under it
 			const clear = (y: number) => (gone > 0 ? smooth(headH + 4, headH + 56, y - gone) : 1);
 			// the sheet: how far it has come over the stage, and how far it has left it again
-			let cover = 0, back = -1;
+			let cover = 0, back = -1, sheetTop = Infinity, sheetEnd = -Infinity;
 			if (body) {
 				const r = body.getBoundingClientRect();
 				cover = clamp01((full.h - r.top) / full.h);
 				back = (full.h - r.bottom) / full.h;
+				sheetTop = r.top;
+				sheetEnd = r.bottom;
 				if (r.top <= 0 && r.bottom >= full.h) {
 					// nothing of the stage shows
 					at = target;
 					qa = 0;
+					away(now);
 					eng.hold();
 					return;
 				}
@@ -307,9 +453,6 @@
 			qa += (clamp01((back - (1 - EARLY)) / SHRINK) - qa) * ease;
 			const q = qa < 0.0005 ? 0 : qa > 0.9995 ? 1 : qa;
 			const eq = q * q * (3 - 2 * q);
-			// the doors open on the moment their stills show, and run on from there
-			doorT = q > 0 ? doorT + dt : 0;
-			const opening = doorT < 0.3;
 
 			const openA = 1 - smooth(0.1, 0.32, p);
 			show(open, openA);
@@ -323,12 +466,17 @@
 				const s0 = start(i), u = (p - s0) / HOLD;
 				const into = i === 0 ? 1 : clamp01((p - (s0 - MOVE)) / MOVE);
 				const out = i === N - 1 ? 0 : clamp01((p - (s0 + HOLD)) / MOVE);
-				const wa = smooth(0.24, 0.38, u) * (i === N - 1 ? 1 - smooth(0, 0.35, cover) : 1 - smooth(0.9, 1.02, u));
-				show(words[i], wa * clear(wordRects[i]?.y ?? full.h), 12);
+				// the first place's words may wait for its chart to clear them (clearOf)
+				const w0 = i === 0 ? from0 : WORDS[0], w1 = Math.max(WORDS[1], w0 + 0.1);
+				const wa = smooth(w0, w1, u) * (i === N - 1 ? 1 - smooth(0, 0.35, cover) : 1 - smooth(0.9, 1.02, u));
+				show(words[i], wa * clear(wordRects[i]?.y ?? full.h), RISE);
 				if (into <= 0 || out >= 1) continue;
-				const k = clamp01(u / 0.42);
-				const pose = mixPose(def.arrive, def.work[kind], k * k * (3 - 2 * k));
+				const pose = viewOf(def, u);
 				pose.cam[0] += PAN * (smooth(0, 1, out) - (1 - smooth(0, 1, into)));
+				if (i === 0) {
+					const k = pose.hold ?? 0;
+					Object.assign(pose, { back: 1 - (1 - recede) * k, nudge: nudge * k, drop: drop * k });
+				}
 				const view: View = {
 					id: ids[i],
 					rect: full,
@@ -354,7 +502,8 @@
 				}
 				views.push(view);
 			}
-			if (q > 0 && doorRects[N - 1]) {
+			if (q <= 0 || !doorRects[N - 1]) away(now);
+			else {
 				// the other four stand up where the last place has made room, from the far side on
 				const edge = lerp(0, doorRects[N - 1].x, eq);
 				for (let i = 0; i < N - 1; i++) {
@@ -362,7 +511,14 @@
 					const a = i === N - 2 ? smooth(0.8, 1, eq) : smooth(r.x + r.w, r.x + r.w + full.w * 0.09, edge);
 					names[i].style.opacity = a.toFixed(3);
 					const def = placeOf(ids[i]);
-					views.push({ id: ids[i], rect: r, kind: 'door', pose: def.work.door, morph: 1, alpha: a, work: 1, share: 0.55, floor: opening || fresh[ids[i]] ? def.moment : 0 });
+					// in sight: drawn, and some of it on the screen below the head line and not under the sheet (at the
+					// end the stage leaves upward while the page still touches it, and the doors with it; the head line
+					// has its own ground by then and hides what passes under it; going back up, the sheet comes down
+					// over the doors before they have folded)
+					const lo = Math.max(r.y - gone, headH), hi = Math.min(r.y + r.h - gone, full.h);
+					const first = sight(ids[i], a > DRAWN && hi > lo && !(sheetTop <= lo && sheetEnd >= hi), now);
+					// a place whose dots have only now come in takes the moment too, on the first frame it can
+					views.push({ id: ids[i], rect: r, kind: 'door', pose: def.work.door, morph: 1, alpha: a, work: 1, share: 0.55, floor: fresh[ids[i]] ? def.moment : 0, start: first ? def.moment : undefined });
 				}
 				names[N - 1].style.opacity = smooth(0.8, 1, eq).toFixed(3);
 			}
@@ -390,9 +546,26 @@
 				const door = v.kind === 'door' && (i < N - 1 || eq > 0.5);
 				const src = still(ids[i], door ? 'door' : small ? 'tall' : 'wide');
 				if (el.getAttribute('src') !== src) el.src = src;
-				// a wide still whose far end must stay keeps its right end in a landscape frame (else its middle)
-				el.style.objectPosition = !door && !small && v.rect.w >= v.rect.h && stillRight(id) ? '100% 50%' : '';
-				Object.assign(el.style, { left: `${v.rect.x}px`, top: `${v.rect.y}px`, width: `${v.rect.w}px`, height: `${v.rect.h}px` });
+				// a wide still is cropped where its way says (else about its middle), and comes down as its view does;
+				// where the first place's view goes further than its crop can follow (clearOf `far`), the still draws
+				// back about the same corner as the dots and moves with them — drawn uncut (the stage hides what falls
+				// outside), so that a part the crop would leave out, above a low window, comes in with it
+				const wide = !door && !small, away = wide && i === 0 && far;
+				let box = { x: 0, y: 0, w: v.rect.w, h: v.rect.h };
+				if (away) {
+					box = stillRect(id, v.rect);
+					const q = frameOf(placeOf(id), eng.plateOf(id), kind, v.rect, { ...v.pose, back: 1, nudge: 0, drop: 0 }).photo;
+					const [u0, , top0] = v.pose.keep ?? [0, 1, 0];
+					el.style.objectPosition = '';
+					el.style.transformOrigin = `${(q.x + u0 * q.w - box.x).toFixed(1)}px ${(q.y + top0 * q.h - box.y).toFixed(1)}px`;
+					el.style.scale = (v.pose.back ?? 1).toFixed(4);
+					el.style.translate = `${(v.pose.nudge ?? 0).toFixed(1)}px ${(v.pose.drop ?? 0).toFixed(1)}px`;
+				} else {
+					el.style.objectPosition = wide ? stillCrop(id, false, v.rect, v.pose.nudge) : '';
+					el.style.transformOrigin = el.style.scale = '';
+					el.style.translate = wide && v.pose.drop ? `0 ${v.pose.drop.toFixed(1)}px` : '';
+				}
+				Object.assign(el.style, { left: `${v.rect.x + box.x}px`, top: `${v.rect.y + box.y}px`, width: `${box.w}px`, height: `${box.h}px` });
 			});
 
 			for (const v of views) if (v.work > 0.001 && v.alpha > 0.001) fresh[v.id] = false;
@@ -457,7 +630,8 @@
 	<div data-e1v2-rest>{@render children?.()}</div>
 	{@render list()}
 {:else}
-	{#key phone}
+	<!-- a new reading of a place (the address) builds the stage anew: its dots, views and stills together -->
+	{#key `${phone} ${ways()}`}
 		<div class="track" class:e1v2-ends={!phone} class:phone style:--len={LEN} style:--tail={TAIL} {@attach run}>
 			<div class="pin">
 				<picture>
@@ -530,7 +704,11 @@
 		top: 0;
 		height: 100vh;
 		height: 100svh;
+		/* clip, not a box that scrolls: the stills and the opening picture run past it (a focused link or
+		   scrollIntoView cannot move it); hidden where clip is not known, which is a box that scrolls
+		   there, as it was before */
 		overflow: hidden;
+		overflow: clip;
 	}
 	/* What the page scrolls through while the stage stays: the length of the sequence, the sheet
 	   with the rest of the page, and the stretch in which the last place draws back into the doors. */

@@ -6,6 +6,11 @@ import { DotsGL, type CloudGPU, type FlowGPU, type Lens, type Rect } from './gl.
 import type { Grain } from './grain.js';
 import { placeOf, type Kind, type Place, type Plate, type Pose } from './places.js';
 
+/** the least alpha a view is drawn at (below it a place's clock may run, but nothing of it shows) */
+export const DRAWN = 0.002;
+/** how long (s) a place goes unasked before its clock starts over */
+export const IDLE = 0.5;
+
 export type View = {
 	id: TopicId;
 	rect: Rect;
@@ -25,11 +30,15 @@ export type View = {
 	nav?: number;
 	/** the least the place's clock may read (the landing ties it to the scroll) */
 	floor?: number;
+	/** what the place's clock is set to on this frame, once (a door that has just come into sight starts on its moment) */
+	start?: number;
 };
 
 /** A film that colours a place's dots; at: the film time of the frame on the texture (-1 none yet). */
 type Film = { video: HTMLVideoElement; tex: WebGLTexture; at: number };
-/** rows: how many rows of dots the place was built with (the grain decides; never more than the plate has) */
+/** rows: how many rows of dots the place was built with (the grain decides; never more than the plate has);
+ * idle: how long no view has asked for it, counted from the first frame that does not (-1 while one does, and
+ * before the first unasked frame has been drawn) */
 type Loaded = { def: Place; plate: Plate; rows: number; cloud: CloudGPU; flow: FlowGPU; film?: Film; clock: number; idle: number };
 
 /**
@@ -182,15 +191,18 @@ export function frameOf(def: Place, plate: Plate, kind: Kind, rect: Rect, pose: 
 	let sx = pose.shift[0] * hp, sy = cy - rect.h / 2 + pose.shift[1] * hp;
 	if (pose.keep && kind !== 'door' && plate.aspect >= 1) {
 		// a part of the plate that must stay whole in view: on a view narrower than the pose was made for, the
-		// picture draws back about that part's upper left corner (to 0.7 at most) until its right end is in
+		// picture draws back about that part's upper left corner (to 0.7 at most) until its right end is in, and
+		// then by `back` about the same corner
 		const [u0, u1, v] = pose.keep, pw = hp * plate.aspect, span = (u1 - u0) * pw;
 		const x0 = rect.w / 2 + sx + (u0 - 0.5) * pw;
 		const fit = span > 0 ? Math.min(1, Math.max(0.7, (rect.w * 0.985 - x0) / span)) : 1;
-		const z = 1 - (1 - fit) * Math.min(1, Math.max(0, pose.hold ?? 1));
+		const z = (1 - (1 - fit) * Math.min(1, Math.max(0, pose.hold ?? 1))) * (pose.back ?? 1);
 		sx += (u0 - 0.5) * (1 - z) * pw;
 		sy += (v - 0.5) * (1 - z) * hp;
 		hp *= z;
 	}
+	sx += pose.nudge ?? 0;
+	sy += pose.drop ?? 0;
 	const lens: Lens = { cam: pose.cam, f: hp / LENS_K, shift: [sx, (plate.horizon - 0.5) * hp + sy], focus: pose.focus, aperture: pose.aperture };
 	const cell = hp / rows;
 	/** the plate as the photograph shows it (camera at the place's own viewpoint) */
@@ -218,7 +230,9 @@ export class Points {
 		readonly canvas: HTMLCanvasElement,
 		private media: (file: string) => string,
 		readonly phone: boolean,
-		readonly grain: Grain
+		readonly grain: Grain,
+		/** the drawing is the head of an area's page (a place may set its dots otherwise there) */
+		readonly head = false
 	) {
 		this.glx = new DotsGL(canvas);
 		this.kind = phone ? 'phone' : 'wide';
@@ -274,9 +288,11 @@ export class Points {
 				const w = def.windows?.(tall) ?? { wins: [] };
 				const zone = def.zone;
 				// the grain: as many rows of dots as give a cell of the asked size in the main view, as the pose
-				// was made (a narrower view that draws the picture back keeps the same grain, and so does the door)
+				// was made (a narrower view that draws the picture back keeps the same grain, and so does the door);
+				// the head of an area's page is its main view where the place sets one there
 				const want = this.grain.cell[this.phone ? 1 : 0];
-				const main = frameOf(def, plate, this.kind, { x: 0, y: 0, w: this.w, h: this.h }, { ...def.work[this.kind], keep: undefined }).photo.h;
+				const pose = (this.head && this.kind !== 'door' && def.head?.[this.kind]) || def.work[this.kind];
+				const main = frameOf(def, plate, this.kind, { x: 0, y: 0, w: this.w, h: this.h }, { ...pose, keep: undefined }).photo.h;
 				const rows = want > 0 && this.h > 1 ? Math.min(plate.rows, Math.max(120, Math.round(main / want))) : plate.rows;
 				const grid = rows < plate.rows ? coarser(colour, Math.round(rows * plate.aspect), rows) : colour;
 				const cloud = buildCloud(
@@ -295,7 +311,7 @@ export class Points {
 					grid,
 					depth
 				);
-				const flow = def.build(cloud, this.kind, w, { k: plate.rows / rows, work: this.grain.work });
+				const flow = def.build(cloud, this.kind, w, { k: plate.rows / rows, work: this.grain.work }, this.head);
 				if (over()) return;
 				this.loaded.set(id, {
 					def,
@@ -305,7 +321,7 @@ export class Points {
 					flow: this.glx.uploadFlow(flow),
 					film: video ? { video, tex: this.glx.makeFilm(), at: -1 } : undefined,
 					clock: 0,
-					idle: 0
+					idle: -1
 				});
 				kept = true;
 			} finally {
@@ -345,12 +361,21 @@ export class Points {
 		for (const [id, p] of this.loaded) {
 			const asked = views.filter((v) => v.id === id && v.work > 0.001 && v.alpha > 0.001);
 			if (asked.length) {
-				p.idle = 0;
+				p.idle = -1;
 				p.clock += dt;
+				// the turn of the cycle first, so that a floor asked on the same frame (a door that has just come into
+				// sight, a page that is moving) is not undone by it
+				if (p.def.cycle && p.clock >= p.def.cycle) p.clock -= p.def.cycle;
+				const start = asked.find((v) => v.start !== undefined)?.start;
+				if (start !== undefined) p.clock = start;
 				const floor = Math.max(...asked.map((v) => v.floor ?? 0));
 				if (floor > p.clock) p.clock = floor;
-				if (p.def.cycle && p.clock >= p.def.cycle) p.clock -= p.def.cycle;
-			} else if ((p.idle += dt) > 0.5) p.clock = 0;
+			} else {
+				// the time up to this frame went to the last frame that asked: the count starts here (so it never runs
+				// ahead of a stage that times an absence from the first frame a view is gone)
+				p.idle = p.idle < 0 ? 0 : p.idle + dt;
+				if (p.idle > IDLE) p.clock = 0;
+			}
 			// a film plays while its place is seen, and its newest frame colours the dots
 			const f = p.film;
 			if (f) {
@@ -367,7 +392,7 @@ export class Points {
 		this.glx.begin(this.time);
 		for (const v of views) {
 			const p = this.loaded.get(v.id);
-			if (!p || v.alpha <= 0.002 || v.rect.w < 2 || v.rect.h < 2) continue;
+			if (!p || v.alpha <= DRAWN || v.rect.w < 2 || v.rect.h < 2) continue;
 			const { lens, cell } = frameOf(p.def, p.plate, v.kind, v.rect, v.pose, p.rows);
 			const t = v.text;
 			this.glx.view(v.rect, lens, t ? [t.x + t.w / 2, t.y + t.h / 2, t.w / 2, t.h / 2] : [0, 0, 0, 0], t ? (v.textA ?? 1) : 0, v.nav ?? -200);

@@ -5,7 +5,7 @@ import { readingOf } from '../readings.svelte.js';
 import { EYE, mulberry32, type Cloud, type Win } from './cloud.js';
 import type { FlowData } from './gl.js';
 import { facade, facadeTall, hall, plaza, type Lattice } from './windows.js';
-import { DECIDE, GATHER, ground, heat, none, outlook, piles, signals, WAVE, wire, type ChartSpec, type Look, type Net, type Outlook, type PileSpec } from './work.js';
+import { chartLeft, DECIDE, GATHER, ground, heat, none, outlook, piles, signals, SPREAD_CYCLE, SPREAD_STILL, WAVE, wire, type ChartSpec, type Look, type Net, type Outlook, type PileSpec } from './work.js';
 
 /** wide: the stage and the opening of an area's page on a wide window · phone: the same on a
  *  phone · door: the small view of a place (the row of doors, the tiles) */
@@ -24,6 +24,11 @@ export type Pose = {
 	 *  how fully that holds (a pose on its way from one without it) */
 	keep?: [number, number, number];
 	hold?: number;
+	/** how much further the picture draws back about the same corner (a window too low for the chart), and the px
+	 *  the view moves right after that, and down, so that a chart keeps clear of the words beside it (Stage) */
+	back?: number;
+	nudge?: number;
+	drop?: number;
 };
 
 export type Plate = { file: string; aspect: number; horizon: number; rows: number };
@@ -58,9 +63,13 @@ export type Place = {
 	/** phone views: the plate's share of the view's height, and where its middle sits */
 	band: [number, number];
 	windows?: (tall: boolean) => { wins: Win[]; net?: Net };
-	build: (cloud: Cloud, kind: Kind, w: { wins: Win[]; net?: Net }, look: Look) => FlowData;
+	/** `head`: the dots are drawn for the head of the area's page (which has its own drawing) */
+	build: (cloud: Cloud, kind: Kind, w: { wins: Win[]; net?: Net }, look: Look, head: boolean) => FlowData;
 	/** a film whose moving light the place's dots carry (its name without the ending) */
 	video?: string;
+	/** the stage's chart, where it has one that must keep clear of the place's words: its left edge on the plate
+	 *  (work.ts chartLeft), and the v of its foot */
+	clear?: { left: (v0: number, v1: number) => number; base: number };
 	/** a place that can be seen in more than one way: the address names one (`?key=way`), the first is
 	 *  shown without one (readings.svelte.ts names them); what each of the other ways changes */
 	readings?: { each: Record<string, Partial<Place>> };
@@ -102,6 +111,103 @@ const outlookWay = (way: Outlook, moment: number, cycle: number): Partial<Place>
 	build: (cloud, _kind, w, look) => outlook(cloud, w.wins, 23, chartSpec(cloud.aspect < 1), look, way)
 });
 
+/** A layout of the chart and the building for the spread outlook: where the chart stands on each plate (on the
+ *  stage and its doors, and at the head of the area's page, which has a drawing of its own) and the views */
+type Layout = {
+	chart: { wide: ChartSpec; tall: ChartSpec; headWide: ChartSpec; headTall: ChartSpec };
+	work: Record<Kind, Pose>;
+	head: Record<'wide' | 'phone', Pose>;
+};
+/** a chart's time from u0 through now (a share of the way: two fifths unless told) to u1, its values from base
+ *  up to top */
+const span = (u0: number, u1: number, base: number, top: number, tall: boolean, now = 0.4): ChartSpec => ({
+	u0,
+	un: u0 + (u1 - u0) * now,
+	u1,
+	base,
+	top,
+	near: 0.92,
+	futures: tall ? 22 : 36,
+	runner: tall ? 0.7 : 1
+});
+const keepOf = (c: ChartSpec): [number, number, number] => [c.u0, c.u1, c.top];
+
+/** Three ways to set the spread outlook and the building together (the drawing is the same in each):
+ *  centred — the building stands where it stood; the chart takes its axis, over the middle of its roof.
+ *  across — the chart reads from left to right: its past starts where the words are (over them on the stage,
+ *    beside them at the head of the area's page), now stands at the middle of its way, and the futures spread
+ *    over the building, which stands under them.
+ *  block — the view comes down: the building stands low with the sky open over it, and the chart stands on its
+ *    roof as wide as it, one block (on the middle of the stage). */
+const LAYOUTS: Record<'centred' | 'across' | 'block', Layout> = {
+	centred: {
+		chart: {
+			wide: span(0.3388, 0.6601, 0.2497, -0.1227, false),
+			tall: span(0.1691, 0.8309, 0.3151, 0.074, true),
+			headWide: span(0.3586, 0.6404, 0.2368, -0.088, false),
+			headTall: span(0.1691, 0.8309, 0.3151, 0.074, true)
+		},
+		work: {
+			wide: { cam: [0, 0, 0], shift: [0.0812, 0.325], focus: 5.3, aperture: 0.006 },
+			phone: { cam: [0, 0, 0.3], shift: [0, 0.03], focus: 4.9, aperture: 0.008 },
+			door: { cam: [0, 0, 0], shift: [0.0009, 0.3647], focus: 5.3, aperture: 0.006, zoom: 0.63 }
+		},
+		head: {
+			wide: { cam: [0, 0, 0], shift: [0.1452, 0.462], focus: 5.3, aperture: 0.006, zoom: 1.13 },
+			phone: { cam: [0, 0, 0.3], shift: [0, 0.42], focus: 4.9, aperture: 0.008 }
+		}
+	},
+	across: {
+		chart: {
+			wide: span(0.0336, 0.7316, 0.2436, -0.0479, false, 0.5),
+			tall: span(0.0834, 0.9166, 0.3079, 0.0926, true, 0.5),
+			headWide: span(0.3363, 0.7523, 0.2353, -0.0768, false, 0.5),
+			headTall: span(0.0834, 0.9166, 0.3079, 0.0926, true, 0.5)
+		},
+		work: {
+			wide: { cam: [0, 0, 0], shift: [0.2086, 0.194], focus: 5.3, aperture: 0.006, zoom: 1.11 },
+			phone: { cam: [0, 0, 0.3], shift: [0, -0.048], focus: 4.9, aperture: 0.008 },
+			door: { cam: [0, 0, 0], shift: [-0.058, 0.4212], focus: 5.3, aperture: 0.006, zoom: 0.55 }
+		},
+		head: {
+			wide: { cam: [0, 0, 0], shift: [0.1892, 0.4488], focus: 5.3, aperture: 0.006, zoom: 1.2 },
+			phone: { cam: [0, 0, 0.3], shift: [0, 0.42], focus: 4.9, aperture: 0.008 }
+		}
+	},
+	block: {
+		chart: {
+			wide: span(0.2937, 0.7059, 0.2877, -0.2179, false),
+			tall: span(0.0881, 0.9143, 0.3386, 0.0156, true),
+			headWide: span(0.2942, 0.7059, 0.2798, -0.1883, false),
+			headTall: span(0.0881, 0.9143, 0.3386, 0.0156, true)
+		},
+		work: {
+			wide: { cam: [0, 0, 0], shift: [0.0009, 0.4508], focus: 5.3, aperture: 0.006 },
+			phone: { cam: [0, 0, 0.3], shift: [0, 0.1395], focus: 4.9, aperture: 0.008 },
+			door: { cam: [0, 0, 0], shift: [0.0009, 0.4212], focus: 5.3, aperture: 0.006, zoom: 0.55 }
+		},
+		head: {
+			wide: { cam: [0, 0, 0], shift: [0.1892, 0.5167], focus: 5.3, aperture: 0.006, zoom: 1.2 },
+			phone: { cam: [0, 0, 0.3], shift: [0, 0.516], focus: 4.9, aperture: 0.008 }
+		}
+	}
+};
+
+const spreadWay = (l: Layout): Partial<Place> => ({
+	cycle: SPREAD_CYCLE,
+	fill: SPREAD_STILL,
+	moment: SPREAD_STILL,
+	dim: [0, 0, 0],
+	work: { ...l.work, wide: { ...l.work.wide, keep: keepOf(l.chart.wide) } },
+	head: { ...l.head, wide: { ...l.head.wide, keep: keepOf(l.chart.headWide) } },
+	clear: { left: chartLeft(l.chart.wide), base: l.chart.wide.base },
+	build: (cloud, _kind, w, look, head) => {
+		const tall = cloud.aspect < 1;
+		const c = head ? (tall ? l.chart.headTall : l.chart.headWide) : tall ? l.chart.tall : l.chart.wide;
+		return outlook(cloud, w.wins, 23, c, look, 'spread');
+	}
+});
+
 const lattice = (l: Lattice, seed: number): Win[] => {
 	const rand = mulberry32(seed);
 	const out: Win[] = [];
@@ -139,7 +245,10 @@ export const places: Place[] = [
 			each: {
 				forecast: outlookWay('forecast', DECIDE - 0.2, 19.5),
 				act: outlookWay('act', DECIDE + 3.2, 20.5),
-				branch: outlookWay('branch', DECIDE + 2.2, 19.5)
+				branch: outlookWay('branch', DECIDE + 2.2, 19.5),
+				centred: spreadWay(LAYOUTS.centred),
+				across: spreadWay(LAYOUTS.across),
+				block: spreadWay(LAYOUTS.block)
 			}
 		}
 	},
