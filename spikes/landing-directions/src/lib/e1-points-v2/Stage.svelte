@@ -373,9 +373,10 @@
 					const a = i === N - 2 ? smooth(0.8, 1, eq) : smooth(r.x + r.w, r.x + r.w + full.w * 0.09, edge);
 					names[i].style.opacity = a.toFixed(3);
 					const def = placeOf(ids[i]);
-					// in sight: drawn, and some of it on the screen (at the end the stage leaves upward while the page
-					// still touches it, and the doors with it)
-					const seen = a > DRAWN && r.y + r.h > gone, first = seen && !shown[ids[i]];
+					// in sight: drawn, and some of it below the head line (at the end the stage leaves upward while the
+					// page still touches it, and the doors with it; the head line has its own ground by then and hides
+					// what passes under it)
+					const seen = a > DRAWN && r.y + r.h > gone + headH, first = seen && !shown[ids[i]];
 					shown[ids[i]] = seen;
 					// the frame it comes into sight its clock is set to that moment, whatever it read before (a door held
 					// while the stage was covered keeps no clock of its own); while the doors open it reads no less
