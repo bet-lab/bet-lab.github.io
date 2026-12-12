@@ -8,10 +8,28 @@
 	let at = $state(0);
 	let cut = $state(50);
 	let frame = $state<HTMLDivElement>();
-	let dragging = false;
+	/** the one pointer that holds the divider; a second finger does not take it */
+	let holder: number | null = null;
+	let tabs: HTMLButtonElement[] = $state([]);
 
 	const s = $derived(SCENES[at]);
 	const pic = (i: number, when: 'b' | 'a', dir: 'd' | 'p') => walk(`${dir}/h${i + 1}${when}.webp`);
+
+	function pick(i: number) {
+		at = i;
+		cut = 50;
+	}
+
+	/** arrow keys move between the buildings, Home and End to the ends */
+	function key(e: KeyboardEvent, i: number) {
+		const n = SCENES.length;
+		const next = ({ ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: n - 1 } as Record<string, number>)[e.key];
+		if (next === undefined) return;
+		e.preventDefault();
+		const j = (next + n) % n;
+		pick(j);
+		tabs[j]?.focus();
+	}
 
 	function follow(e: PointerEvent) {
 		if (!frame) return;
@@ -26,12 +44,13 @@
 			<button
 				type="button"
 				role="tab"
+				id="cmp-tab-{i}"
 				aria-selected={i === at}
 				aria-controls="cmp-frame"
-				onclick={() => {
-					at = i;
-					cut = 50;
-				}}>{b.building}</button
+				tabindex={i === at ? 0 : -1}
+				bind:this={tabs[i]}
+				onclick={() => pick(i)}
+				onkeydown={(e) => key(e, i)}>{b.building}</button
 			>
 		{/each}
 	</div>
@@ -39,16 +58,22 @@
 		class="frame"
 		id="cmp-frame"
 		role="tabpanel"
+		aria-labelledby="cmp-tab-{at}"
 		tabindex="-1"
 		bind:this={frame}
 		onpointerdown={(e) => {
-			dragging = true;
+			if (holder !== null) return;
+			holder = e.pointerId;
 			frame?.setPointerCapture(e.pointerId);
 			follow(e);
 		}}
-		onpointermove={(e) => dragging && follow(e)}
-		onpointerup={() => (dragging = false)}
-		onpointercancel={() => (dragging = false)}
+		onpointermove={(e) => e.pointerId === holder && follow(e)}
+		onpointerup={(e) => {
+			if (e.pointerId === holder) holder = null;
+		}}
+		onpointercancel={(e) => {
+			if (e.pointerId === holder) holder = null;
+		}}
 	>
 		<!-- two pictures per moment, one for each screen: a <picture> holds on to a page left behind -->
 		<img class="before wide" src={pic(at, 'b', 'd')} alt={s.alt} draggable="false" decoding="async" loading="lazy" />

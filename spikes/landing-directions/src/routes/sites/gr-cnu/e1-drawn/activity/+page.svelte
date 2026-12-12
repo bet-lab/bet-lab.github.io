@@ -14,8 +14,12 @@
 
 	const post = $derived(at >= 0 ? POSTS[at] : null);
 
+	/** the picture the dialog was opened from: focus goes back to it, wherever the visitor went inside */
+	let from = -1;
+
 	function show(i: number) {
 		at = i;
+		from = i;
 		void tick().then(() => {
 			if (box && !box.open) box.showModal();
 		});
@@ -24,9 +28,8 @@
 		at = (at + d + POSTS.length) % POSTS.length;
 	}
 	function closed() {
-		const was = at;
 		at = -1;
-		openers[was]?.focus();
+		openers[from]?.focus();
 	}
 	function key(e: KeyboardEvent) {
 		if (e.key === 'ArrowRight') step(1);

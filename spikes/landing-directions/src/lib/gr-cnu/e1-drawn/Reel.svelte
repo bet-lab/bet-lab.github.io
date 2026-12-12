@@ -28,8 +28,13 @@
 	let wrap = $state<HTMLElement>();
 	let canvas = $state<HTMLCanvasElement>();
 
+	// follow the setting while the page is open, not only when it opens
 	$effect(() => {
-		reduced = calm();
+		const q = matchMedia('(prefers-reduced-motion: reduce)');
+		const set = () => (reduced = calm());
+		set();
+		q.addEventListener('change', set);
+		return () => q.removeEventListener('change', set);
 	});
 
 	$effect(() => {
@@ -51,8 +56,11 @@
 				img = new Image();
 				img.decoding = 'async';
 				img.src = src;
+				// a still missing leaves nothing to draw at that step: show the list; a few missing
+				// frames of a run only skip, too many mean the film is not there
+				const isStill = /\/s\d\.webp$/.test(src);
 				img.onerror = () => {
-					if (++misses > 8) failed = true;
+					if (isStill || ++misses > 8) failed = true;
 				};
 				cache.set(src, img);
 			}
@@ -132,7 +140,7 @@
 				<img src={film(`d/s${i}.webp`)} alt={ALTS[i]} loading="lazy" decoding="async" width="1600" height="900" />
 				<div class="w">
 					<span class="n num">{i + 1}</span>
-					<h3>{s.name}</h3>
+					<h2>{s.name}</h2>
 					<p>{s.text}</p>
 				</div>
 			</li>
@@ -330,7 +338,7 @@
 		flex-direction: column;
 		gap: 8px;
 	}
-	.stills h3 {
+	.stills h2 {
 		font-size: 22px;
 	}
 	.stills p {

@@ -2,6 +2,11 @@
    for the header and the head of every page, the tracing paper and its pencil for the body below it,
    the desk lamp's orange for the one line that says "here". What is added here is the paper body's
    own measure and the few shapes every page shares. */
+/* the small grey words on the paper (dates, section names, the foot) a step darker than the landing's
+   own pencil grey, so they read at their size: 4.8 to 1 on the paper */
+.dr.e1 {
+	--paper-ink-3: #5f6772;
+}
 .dr.sub {
 	background: var(--paper);
 	color: var(--paper-ink);

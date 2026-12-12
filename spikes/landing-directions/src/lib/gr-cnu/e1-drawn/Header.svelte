@@ -6,7 +6,7 @@
 	// narrow screen the parts fold into a sheet behind a button.
 	import { tick } from 'svelte';
 	import { page } from '$app/state';
-	import { goto } from '$app/navigation';
+	import { afterNavigate, goto } from '$app/navigation';
 	import { APPLY, LOGIN, NAV, PORTAL, SIGNED, SITE, pathOf, to, within } from './site.js';
 
 	let { landing = false }: { landing?: boolean } = $props();
@@ -65,6 +65,11 @@
 			root.style.overflow = was;
 			wide.removeEventListener('change', grown);
 		};
+	});
+
+	// any move to another page — a link in the sheet, or Back and Forward — folds the sheet away
+	afterNavigate(() => {
+		open = false;
 	});
 
 	function shut() {

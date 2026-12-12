@@ -15,6 +15,11 @@
 	/** the title in its own lines: by hand where given, else broken after its comma */
 	const head = $derived(s.lines ?? s.title.split(/(?<=,) /));
 	let lost = $state(false);
+	// a new story starts with its picture shown, whatever the last one did
+	$effect(() => {
+		void src;
+		lost = false;
+	});
 </script>
 
 <svelte:head>

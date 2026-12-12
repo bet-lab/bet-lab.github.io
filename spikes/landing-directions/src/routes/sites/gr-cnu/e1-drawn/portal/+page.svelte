@@ -1,14 +1,12 @@
 <script lang="ts">
 	// 과정생 포털: where the course is for this one student (the four steps, the one they are in), what
 	// is due, the activities they can still join or have, their next meeting, and the latest posts of
-	// the students' board. Without the sign-in it shows only the way to it.
+	// the students' board. The sign-in is checked by the portal's layout, for every page under it.
 	import { CURRICULUM, PORTAL, BOARD } from '#lib/gr-cnu/e1-drawn/content.js';
-	import { SIGNED, SITE, iso, to } from '#lib/gr-cnu/e1-drawn/site.js';
+	import { SITE, iso, to } from '#lib/gr-cnu/e1-drawn/site.js';
 
-	let signed = $state<boolean | null>(null);
-	$effect(() => {
-		signed = sessionStorage.getItem(SIGNED) === '1';
-	});
+	/** the board's latest posts, newest first */
+	const latest = [...BOARD].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 4);
 </script>
 
 <svelte:head>
@@ -23,12 +21,6 @@
 	</div>
 </div>
 
-{#if signed === false}
-	<div class="body gate">
-		<p>과정생 포털은 로그인한 뒤에 볼 수 있습니다.</p>
-		<a class="more under" href={to('login/')}>로그인</a>
-	</div>
-{:else if signed}
 	<div class="body board">
 		<section class="where" aria-labelledby="where-head">
 			<h2 class="rule-head" id="where-head">이수 흐름</h2>
@@ -74,7 +66,7 @@
 		<section class="posts" aria-labelledby="posts-head">
 			<h2 class="rule-head" id="posts-head">과정생 게시판</h2>
 			<ul>
-				{#each BOARD.slice(0, 4) as p (p.id)}
+				{#each latest as p (p.id)}
 					<li>
 						<a href={to(`portal/board/${p.id}/`)}>
 							<span class="k">{p.kind}</span>
@@ -87,7 +79,6 @@
 			<a class="more under" href={to('portal/board/')}>게시판 전체 보기</a>
 		</section>
 	</div>
-{/if}
 
 <style>
 	.top {
@@ -106,9 +97,6 @@
 	h1 {
 		margin-top: 8px;
 		font-size: var(--fs-head);
-	}
-	.gate p {
-		margin-bottom: 8px;
 	}
 	.board {
 		display: grid;

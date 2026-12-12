@@ -35,11 +35,11 @@
 		<form onsubmit={enter} novalidate>
 			<label>
 				<span>{LOGIN_PAGE.id}</span>
-				<input name="username" autocomplete="username" bind:value={id} aria-invalid={tried && !id.trim()} required />
+				<input autocomplete="username" bind:value={id} aria-invalid={tried && !id.trim()} required />
 			</label>
 			<label>
 				<span>{LOGIN_PAGE.password}</span>
-				<input name="password" type="password" autocomplete="current-password" bind:value={pw} aria-invalid={tried && !pw} required />
+				<input type="password" autocomplete="current-password" bind:value={pw} aria-invalid={tried && !pw} required />
 			</label>
 			{#if tried && !ready}<p class="err" role="alert">아이디와 비밀번호를 모두 넣어 주세요.</p>{/if}
 			<button type="submit">{LOGIN_PAGE.submit}</button>

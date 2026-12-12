@@ -20,6 +20,8 @@
 	const shown = $derived(kind ? NOTICES.filter((n) => n.kind === kind) : NOTICES);
 
 	function pick(e: MouseEvent, k: Kind | null) {
+		// a click meant for a new tab or window is the browser's to keep
+		if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
 		e.preventDefault();
 		void goto(to('news/notices/') + (k ? `?kind=${encodeURIComponent(k)}` : ''), { reset: false });
 	}

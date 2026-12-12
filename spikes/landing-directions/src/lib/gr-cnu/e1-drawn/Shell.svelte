@@ -25,7 +25,7 @@
 	});
 </script>
 
-<div class="dr" class:sub={!landing} id="top">
+<div class="dr e1" class:sub={!landing} id="top">
 	<a class="skip" href="#main">본문으로 건너뛰기</a>
 	<Header {landing} />
 	<main id="main" tabindex="-1">
