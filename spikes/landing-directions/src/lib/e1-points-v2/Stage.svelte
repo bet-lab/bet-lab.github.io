@@ -17,7 +17,7 @@
 	import { getSite, media, still, stillCrop } from './context.js';
 	import { sceneOf, say } from './copy.js';
 	import Doors from './Doors.svelte';
-	import { DRAWN, frameOf, Points, watchRatio, type View } from './engine/engine.js';
+	import { DRAWN, frameOf, IDLE, Points, watchRatio, type View } from './engine/engine.js';
 	import type { Rect } from './engine/gl.js';
 	import { GRAIN } from './engine/grain.js';
 	import { placeOf, type Kind, type Pose } from './engine/places.js';
@@ -183,6 +183,10 @@
 		// which of the four doors that stand up at the end showed last frame: a door that comes into sight takes
 		// the moment of its still then, however long the doors have been opening
 		const shown: Record<string, boolean> = {};
+		// how long each has been out of sight: it counts as gone only after as long as the engine waits before it
+		// starts a place over (a door that slips under the head line, or out of reach for a frame, and is back at
+		// once runs on)
+		const lapse: Record<string, number> = {};
 		// when each place's media came in: until then (and for good, if they never come) its still
 		// stands where its dots would be drawn, and gives way to them over half a second
 		const got: Record<string, number> = {};
@@ -377,7 +381,8 @@
 					// page still touches it, and the doors with it; the head line has its own ground by then and hides
 					// what passes under it)
 					const seen = a > DRAWN && r.y + r.h > gone + headH, first = seen && !shown[ids[i]];
-					shown[ids[i]] = seen;
+					lapse[ids[i]] = seen ? 0 : (lapse[ids[i]] ?? 0) + dt;
+					shown[ids[i]] = seen || (!!shown[ids[i]] && lapse[ids[i]] < IDLE);
 					// the frame it comes into sight its clock is set to that moment, whatever it read before (a door held
 					// while the stage was covered keeps no clock of its own); while the doors open it reads no less
 					views.push({ id: ids[i], rect: r, kind: 'door', pose: def.work.door, morph: 1, alpha: a, work: 1, share: 0.55, floor: opening || fresh[ids[i]] ? def.moment : 0, start: first ? def.moment : undefined });

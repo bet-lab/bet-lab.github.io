@@ -8,6 +8,8 @@ import { placeOf, type Kind, type Place, type Plate, type Pose } from './places.
 
 /** the least alpha a view is drawn at (below it a place's clock may run, but nothing of it shows) */
 export const DRAWN = 0.002;
+/** how long (s) a place goes unasked before its clock starts over */
+export const IDLE = 0.5;
 
 export type View = {
 	id: TopicId;
@@ -363,7 +365,7 @@ export class Points {
 				if (start !== undefined) p.clock = start;
 				const floor = Math.max(...asked.map((v) => v.floor ?? 0));
 				if (floor > p.clock) p.clock = floor;
-			} else if ((p.idle += dt) > 0.5) p.clock = 0;
+			} else if ((p.idle += dt) > IDLE) p.clock = 0;
 			// a film plays while its place is seen, and its newest frame colours the dots
 			const f = p.film;
 			if (f) {
