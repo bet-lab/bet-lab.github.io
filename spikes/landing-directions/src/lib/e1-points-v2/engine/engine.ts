@@ -37,7 +37,8 @@ export type View = {
 /** A film that colours a place's dots; at: the film time of the frame on the texture (-1 none yet). */
 type Film = { video: HTMLVideoElement; tex: WebGLTexture; at: number };
 /** rows: how many rows of dots the place was built with (the grain decides; never more than the plate has);
- * idle: how long no view has asked for it, counted from the first frame that does not (-1 while one does) */
+ * idle: how long no view has asked for it, counted from the first frame that does not (-1 while one does, and
+ * before the first unasked frame has been drawn) */
 type Loaded = { def: Place; plate: Plate; rows: number; cloud: CloudGPU; flow: FlowGPU; film?: Film; clock: number; idle: number };
 
 /**
@@ -317,7 +318,7 @@ export class Points {
 					flow: this.glx.uploadFlow(flow),
 					film: video ? { video, tex: this.glx.makeFilm(), at: -1 } : undefined,
 					clock: 0,
-					idle: 0
+					idle: -1
 				});
 				kept = true;
 			} finally {
