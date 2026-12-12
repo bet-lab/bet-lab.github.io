@@ -330,8 +330,10 @@
 			};
 			let from = WORDS[0];
 			for (let u = ARRIVE; u > WORDS[0] + 1e-9; u -= STEP) {
-				// how far the chart goes, sideways and up or down, before the next step down: the picture's corners
-				// at four points of the way (the draw-back can turn within it), a chart point being inside them
+				// how far the chart goes, sideways and up or down, before the next step down — an estimate from the
+				// picture's rect at four points of the way (the draw-back can turn within it): a chart point is at
+				// u in [0, 1] and v in [-1, 1] of it (above the picture where the chart's top is), so it moves no
+				// more than the rect's corner and size together
 				const p = viewAt(u), a = photo(p);
 				let bx = 0, by = 0;
 				for (let j = 1; j <= 4; j++) {
