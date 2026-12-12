@@ -218,7 +218,9 @@ export class Points {
 		readonly canvas: HTMLCanvasElement,
 		private media: (file: string) => string,
 		readonly phone: boolean,
-		readonly grain: Grain
+		readonly grain: Grain,
+		/** the drawing is the head of an area's page (a place may set its dots otherwise there) */
+		readonly head = false
 	) {
 		this.glx = new DotsGL(canvas);
 		this.kind = phone ? 'phone' : 'wide';
@@ -295,7 +297,7 @@ export class Points {
 					grid,
 					depth
 				);
-				const flow = def.build(cloud, this.kind, w, { k: plate.rows / rows, work: this.grain.work });
+				const flow = def.build(cloud, this.kind, w, { k: plate.rows / rows, work: this.grain.work }, this.head);
 				if (over()) return;
 				this.loaded.set(id, {
 					def,

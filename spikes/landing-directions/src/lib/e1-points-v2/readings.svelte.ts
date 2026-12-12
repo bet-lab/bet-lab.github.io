@@ -16,7 +16,13 @@ export type Reading = {
 };
 
 export const READINGS: Partial<Record<TopicId, Reading>> = {
-	probabilistic: { key: 'prob', first: 'b', all: ['b', 'forecast', 'act', 'branch'], heads: ['forecast', 'act', 'branch'], right: ['forecast', 'act', 'branch'] }
+	probabilistic: {
+		key: 'prob',
+		first: 'b',
+		all: ['b', 'forecast', 'act', 'branch', 'centred', 'across', 'block'],
+		heads: ['forecast', 'act', 'branch', 'centred', 'across', 'block'],
+		right: ['forecast', 'act', 'branch', 'across']
+	}
 };
 
 /** The query of the open address, as the browser last read it. */

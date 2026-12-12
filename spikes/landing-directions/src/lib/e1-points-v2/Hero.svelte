@@ -34,7 +34,7 @@
 			const def = placeOf(topic.id);
 			let eng: Points;
 			try {
-				eng = new Points(canvas, media, small, GRAIN);
+				eng = new Points(canvas, media, small, GRAIN, true);
 			} catch {
 				return;
 			}
