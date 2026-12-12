@@ -1,6 +1,7 @@
 <script lang="ts">
 	// One story: its title and date on the dusk ground, then its picture across the paper with what it
 	// shows beneath, the words in one column, and two more stories.
+	import { afterNavigate } from '$app/navigation';
 	import PageHead from '#lib/gr-cnu/e1-drawn/PageHead.svelte';
 	import StoryCard from '#lib/gr-cnu/e1-drawn/StoryCard.svelte';
 	import { STORIES } from '#lib/gr-cnu/e1-drawn/content.js';
@@ -17,6 +18,10 @@
 	/** the picture that would not load; only this story's own picture hides it */
 	let failed = $state('');
 	const lost = $derived(failed === src);
+	// each visit to a story tries its picture again
+	afterNavigate(() => {
+		failed = '';
+	});
 </script>
 
 <svelte:head>
