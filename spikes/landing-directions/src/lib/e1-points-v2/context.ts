@@ -86,6 +86,16 @@ export const stillCrop = (id: TopicId, head: boolean, box: { w: number; h: numbe
 	return `${(-Math.max(s.least, s.x - nudge)).toFixed(1)}px 50%`;
 };
 
+/** Where the whole wide still of a place's stage lies in a frame of this size (px from the frame's corner), as
+ *  `stillCrop` places it with no nudge — for a view that goes further than the crop can follow (Stage `far`),
+ *  which draws the still uncut there and moves it, so that what the crop would leave out comes in with it. */
+export const stillRect = (id: TopicId, box: { w: number; h: number }) => {
+	const iw = Math.max(box.w, box.h * WIDE), ih = iw / WIDE, c = cropOf(id, false);
+	const s = c && 'span' in c ? stillAt(c, box) : null;
+	const x = s ? -Math.max(s.least, s.x) : c && 'at' in c && box.w >= box.h ? ((box.w - iw) * c.at) / 100 : (box.w - iw) / 2;
+	return { x, y: (box.h - ih) / 2, w: iw, h: ih };
+};
+
 /** How far right the wide still of a place's stage can move in a frame of this size (0 for one that is not cropped
  *  by its chart): the dots' view moves no further, so that the two stay together. */
 export const stillSlack = (id: TopicId, box: { w: number; h: number }) => {

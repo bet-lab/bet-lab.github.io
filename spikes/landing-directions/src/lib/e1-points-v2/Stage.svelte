@@ -14,7 +14,7 @@
 	import { MediaQuery } from 'svelte/reactivity';
 	import { t } from '#lib/site/copy.js';
 	import { topics } from '#lib/site/topics.js';
-	import { getSite, media, still, stillCrop, stillSlack } from './context.js';
+	import { getSite, media, still, stillCrop, stillRect, stillSlack } from './context.js';
 	import { sceneOf, say } from './copy.js';
 	import Doors from './Doors.svelte';
 	import { DRAWN, frameOf, IDLE, Points, watchRatio, type View } from './engine/engine.js';
@@ -548,20 +548,24 @@
 				if (el.getAttribute('src') !== src) el.src = src;
 				// a wide still is cropped where its way says (else about its middle), and comes down as its view does;
 				// where the first place's view goes further than its crop can follow (clearOf `far`), the still draws
-				// back about the same corner as the dots and moves with them
+				// back about the same corner as the dots and moves with them — drawn uncut (the stage hides what falls
+				// outside), so that a part the crop would leave out, above a low window, comes in with it
 				const wide = !door && !small, away = wide && i === 0 && far;
-				el.style.objectPosition = wide ? stillCrop(id, false, v.rect, away ? 0 : v.pose.nudge) : '';
+				let box = { x: 0, y: 0, w: v.rect.w, h: v.rect.h };
 				if (away) {
+					box = stillRect(id, v.rect);
 					const q = frameOf(placeOf(id), eng.plateOf(id), kind, v.rect, { ...v.pose, back: 1, nudge: 0, drop: 0 }).photo;
 					const [u0, , top0] = v.pose.keep ?? [0, 1, 0];
-					el.style.transformOrigin = `${(q.x + u0 * q.w - v.rect.x).toFixed(1)}px ${(q.y + top0 * q.h - v.rect.y).toFixed(1)}px`;
+					el.style.objectPosition = '';
+					el.style.transformOrigin = `${(q.x + u0 * q.w - box.x).toFixed(1)}px ${(q.y + top0 * q.h - box.y).toFixed(1)}px`;
 					el.style.scale = (v.pose.back ?? 1).toFixed(4);
 					el.style.translate = `${(v.pose.nudge ?? 0).toFixed(1)}px ${(v.pose.drop ?? 0).toFixed(1)}px`;
 				} else {
+					el.style.objectPosition = wide ? stillCrop(id, false, v.rect, v.pose.nudge) : '';
 					el.style.transformOrigin = el.style.scale = '';
 					el.style.translate = wide && v.pose.drop ? `0 ${v.pose.drop.toFixed(1)}px` : '';
 				}
-				Object.assign(el.style, { left: `${v.rect.x}px`, top: `${v.rect.y}px`, width: `${v.rect.w}px`, height: `${v.rect.h}px` });
+				Object.assign(el.style, { left: `${v.rect.x + box.x}px`, top: `${v.rect.y + box.y}px`, width: `${box.w}px`, height: `${box.h}px` });
 			});
 
 			for (const v of views) if (v.work > 0.001 && v.alpha > 0.001) fresh[v.id] = false;
