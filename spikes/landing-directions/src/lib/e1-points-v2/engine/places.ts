@@ -24,8 +24,9 @@ export type Pose = {
 	 *  how fully that holds (a pose on its way from one without it) */
 	keep?: [number, number, number];
 	hold?: number;
-	/** px the view moves right after that, so that a chart keeps clear of the words beside it (Stage) */
+	/** px the view moves right after that, and down, so that a chart keeps clear of the words beside it (Stage) */
 	nudge?: number;
+	drop?: number;
 };
 
 export type Plate = { file: string; aspect: number; horizon: number; rows: number };
@@ -65,8 +66,8 @@ export type Place = {
 	/** a film whose moving light the place's dots carry (its name without the ending) */
 	video?: string;
 	/** the stage's chart, where it has one that must keep clear of the place's words: its left edge on the plate
-	 *  (work.ts chartLeft) */
-	edge?: (v0: number, v1: number) => number;
+	 *  (work.ts chartLeft), and the v of its foot */
+	clear?: { left: (v0: number, v1: number) => number; base: number };
 	/** a place that can be seen in more than one way: the address names one (`?key=way`), the first is
 	 *  shown without one (readings.svelte.ts names them); what each of the other ways changes */
 	readings?: { each: Record<string, Partial<Place>> };
@@ -197,7 +198,7 @@ const spreadWay = (l: Layout): Partial<Place> => ({
 	dim: [0, 0, 0],
 	work: { ...l.work, wide: { ...l.work.wide, keep: keepOf(l.chart.wide) } },
 	head: { ...l.head, wide: { ...l.head.wide, keep: keepOf(l.chart.headWide) } },
-	edge: chartLeft(l.chart.wide),
+	clear: { left: chartLeft(l.chart.wide), base: l.chart.wide.base },
 	build: (cloud, _kind, w, look, head) => {
 		const tall = cloud.aspect < 1;
 		const c = head ? (tall ? l.chart.headTall : l.chart.headWide) : tall ? l.chart.tall : l.chart.wide;
