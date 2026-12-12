@@ -705,7 +705,8 @@
 		height: 100vh;
 		height: 100svh;
 		/* clip, not a box that scrolls: the stills and the opening picture run past it (a focused link or
-		   scrollIntoView cannot move it); hidden where clip is not known */
+		   scrollIntoView cannot move it); hidden where clip is not known, which is a box that scrolls
+		   there, as it was before */
 		overflow: hidden;
 		overflow: clip;
 	}
