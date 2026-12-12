@@ -14,12 +14,9 @@
 	const others = $derived(STORIES.filter((_, i) => i !== data.at).slice(0, 2));
 	/** the title in its own lines: by hand where given, else broken after its comma */
 	const head = $derived(s.lines ?? s.title.split(/(?<=,) /));
-	let lost = $state(false);
-	// a new story starts with its picture shown, whatever the last one did
-	$effect(() => {
-		void src;
-		lost = false;
-	});
+	/** the picture that would not load; only this story's own picture hides it */
+	let failed = $state('');
+	const lost = $derived(failed === src);
 </script>
 
 <svelte:head>
@@ -34,7 +31,7 @@
 <article class="body">
 	{#if !lost}
 		<figure>
-			{#key src}<img {src} alt={s.alt} width="1200" height="800" decoding="async" onerror={() => (lost = true)} />{/key}
+			{#key src}<img {src} alt={s.alt} width="1200" height="800" decoding="async" onerror={(e) => (failed = (e.currentTarget as HTMLImageElement).getAttribute('src') ?? '')} />{/key}
 			<figcaption>{s.caption}</figcaption>
 		</figure>
 	{/if}

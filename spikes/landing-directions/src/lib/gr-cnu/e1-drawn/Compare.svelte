@@ -22,6 +22,7 @@
 
 	/** arrow keys move between the buildings, Home and End to the ends */
 	function key(e: KeyboardEvent, i: number) {
+		if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
 		const n = SCENES.length;
 		const next = ({ ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: n - 1 } as Record<string, number>)[e.key];
 		if (next === undefined) return;

@@ -1,8 +1,9 @@
 <script lang="ts">
 	// Every page of the students' portal — the portal and its board — opens only with this tab's
-	// sign-in mark. Without it, the page shows its name and the way to the sign-in, and nothing else.
+	// sign-in mark. Without it, the page shows its name and the way to the sign-in, and nothing else;
+	// that is also what the page is before the script has read the mark (and without a script).
 	import { page } from '$app/state';
-	import { SIGNED, to } from '#lib/gr-cnu/e1-drawn/site.js';
+	import { SIGNED, SITE, to } from '#lib/gr-cnu/e1-drawn/site.js';
 
 	let { children } = $props();
 
@@ -13,9 +14,16 @@
 	});
 </script>
 
+<svelte:head>
+	{#if !signed}
+		<title>과정생 포털 — {SITE.name}</title>
+		<meta name="robots" content="noindex" />
+	{/if}
+</svelte:head>
+
 {#if signed}
 	{@render children()}
-{:else if signed === false}
+{:else}
 	<div class="top">
 		<div class="in">
 			<h1>과정생 포털</h1>

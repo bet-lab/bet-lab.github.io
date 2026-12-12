@@ -61,9 +61,13 @@
 			void tick().then(() => brand?.focus());
 		};
 		wide.addEventListener('change', grown);
+		// Back and Forward fold it away too, a move within the page (a #anchor) included
+		const moved = () => (open = false);
+		addEventListener('popstate', moved);
 		return () => {
 			root.style.overflow = was;
 			wide.removeEventListener('change', grown);
+			removeEventListener('popstate', moved);
 		};
 	});
 
