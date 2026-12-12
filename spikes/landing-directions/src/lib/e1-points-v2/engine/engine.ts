@@ -191,11 +191,12 @@ export function frameOf(def: Place, plate: Plate, kind: Kind, rect: Rect, pose: 
 	let sx = pose.shift[0] * hp, sy = cy - rect.h / 2 + pose.shift[1] * hp;
 	if (pose.keep && kind !== 'door' && plate.aspect >= 1) {
 		// a part of the plate that must stay whole in view: on a view narrower than the pose was made for, the
-		// picture draws back about that part's upper left corner (to 0.7 at most) until its right end is in
+		// picture draws back about that part's upper left corner (to 0.7 at most) until its right end is in, and
+		// then by `back` about the same corner
 		const [u0, u1, v] = pose.keep, pw = hp * plate.aspect, span = (u1 - u0) * pw;
 		const x0 = rect.w / 2 + sx + (u0 - 0.5) * pw;
 		const fit = span > 0 ? Math.min(1, Math.max(0.7, (rect.w * 0.985 - x0) / span)) : 1;
-		const z = 1 - (1 - fit) * Math.min(1, Math.max(0, pose.hold ?? 1));
+		const z = (1 - (1 - fit) * Math.min(1, Math.max(0, pose.hold ?? 1))) * (pose.back ?? 1);
 		sx += (u0 - 0.5) * (1 - z) * pw;
 		sy += (v - 0.5) * (1 - z) * hp;
 		hp *= z;

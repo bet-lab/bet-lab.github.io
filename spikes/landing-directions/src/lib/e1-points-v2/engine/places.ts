@@ -24,7 +24,9 @@ export type Pose = {
 	 *  how fully that holds (a pose on its way from one without it) */
 	keep?: [number, number, number];
 	hold?: number;
-	/** px the view moves right after that, and down, so that a chart keeps clear of the words beside it (Stage) */
+	/** how much further the picture draws back about the same corner (a window too low for the chart), and the px
+	 *  the view moves right after that, and down, so that a chart keeps clear of the words beside it (Stage) */
+	back?: number;
 	nudge?: number;
 	drop?: number;
 };

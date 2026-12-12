@@ -258,7 +258,7 @@
 
 		let full: Rect = { x: 0, y: 0, w: 1, h: 1 };
 		let wordRects: Rect[] = [], doorRects: Rect[] = [], openRect: Rect = full;
-		let headH = 64, railY = 0, nudge = 0, drop = 0, from0 = WORDS[0];
+		let headH = 64, railY = 0, recede = 1, far = false, nudge = 0, drop = 0, from0 = WORDS[0];
 		const within = (el: HTMLElement, o: DOMRect): Rect => {
 			const r = el.getBoundingClientRect();
 			return { x: r.left - o.left, y: r.top - o.top, w: r.width, h: r.height };
@@ -285,12 +285,13 @@
 		 *  (in the middle of it) comes over them — no further than the chart's far end stays in, the picture still
 		 *  reaches the left edge, and its still can follow. `drop`: where that is not enough (a tall window, or a low
 		 *  one), how far the view then comes down, so that the chart passes under the words — no further than its
-		 *  foot stays in. `from`: where in its stretch the words come in — once the chart, on its way into place,
-		 *  keeps clear of them by half as much as it will in place, wherever they are in their rise (in `block` the
-		 *  view comes down through their lines). */
+		 *  foot stays in. `recede`, `far`: where neither is enough (a window too low for the chart), how much further
+		 *  the picture draws back (below). `from`: where in its stretch the words come in — once the chart, on its
+		 *  way into place, keeps clear of them by half as much as it will in place, wherever they are in their rise
+		 *  (in `block` the view comes down through their lines). */
 		const clearOf = (o: DOMRect) => {
 			const def = placeOf(ids[0]), chart = def.clear, pose = def.work.wide;
-			if (!chart || kind !== 'wide') return { nudge: 0, drop: 0, from: WORDS[0] };
+			if (!chart || kind !== 'wide') return { recede: 1, far: false, nudge: 0, drop: 0, from: WORDS[0] };
 			const plate = eng.plateOf(ids[0]);
 			// where the lines stand once the words have risen into place
 			const rise = words[0].style.transform;
@@ -311,7 +312,7 @@
 				return g;
 			};
 			const f = photo(pose), end = f.x + (pose.keep?.[1] ?? 1) * f.w;
-			const nudge = Math.max(0, Math.min(CLEAR[0] - gap(pose), full.w * 0.985 - end, -f.x, stillSlack(ids[0], full)));
+			let nudge = Math.max(0, Math.min(CLEAR[0] - gap(pose), full.w * 0.985 - end, -f.x, stillSlack(ids[0], full)));
 			// the least drop (2 px steps) that clears them, else the one that comes closest
 			const most = full.h - CLEAR[0] - (f.y + chart.base * f.h);
 			let drop = 0, best = -Infinity;
@@ -320,13 +321,35 @@
 				if (g > best) [best, drop] = [g, d];
 				if (g >= CLEAR[0]) break;
 			}
-			const settled = { ...pose, nudge, drop };
+			// a window too low for the chart: where that still leaves it over the words, or its top under the head
+			// line, the picture draws back further about the chart's upper left corner (as on a narrow window) by the
+			// least that lets it stand between the head line and 24 px above the bottom and keep clear of the words,
+			// moving right and down as far as that needs, past what the still's crop can follow (`far`: the still
+			// then moves and draws back with the dots; the picture's edges may show)
+			const topOf = (q: Rect) => q.y + (pose.keep?.[2] ?? 0) * q.h;
+			let recede = 1, far = false;
+			if (best < CLEAR[0] || topOf(photo({ ...pose, nudge, drop })) < headH) {
+				search: for (let b = 100; b >= 60; b--) {
+					const q = photo({ ...pose, back: b / 100 });
+					const lo = Math.max(0, Math.ceil(headH - topOf(q)));
+					const hi = full.h - CLEAR[0] - (q.y + chart.base * q.h);
+					const room = full.w * 0.985 - (q.x + (pose.keep?.[1] ?? 1) * q.w);
+					for (let d = lo; d <= hi; d += 2) {
+						const n = Math.max(0, CLEAR[0] - gap({ ...pose, back: b / 100, drop: d }));
+						if (n <= room) {
+							[recede, nudge, drop, far] = [b / 100, n, d, true];
+							break search;
+						}
+					}
+				}
+			}
+			const settled = { ...pose, back: recede, nudge, drop };
 			const want = Math.min(CLEAR[0], gap(settled, RISE)) / 2;
 			/** the view a share u into the stretch */
 			const STEP = 0.005;
 			const viewAt = (u: number) => {
 				const p = viewOf(def, u), k = p.hold ?? 0;
-				return Object.assign(p, { nudge: nudge * k, drop: drop * k });
+				return Object.assign(p, { back: 1 - (1 - recede) * k, nudge: nudge * k, drop: drop * k });
 			};
 			let from = WORDS[0];
 			for (let u = ARRIVE; u > WORDS[0] + 1e-9; u -= STEP) {
@@ -346,7 +369,7 @@
 					break;
 				}
 			}
-			return { nudge, drop, from };
+			return { recede, far, nudge, drop, from };
 		};
 		const size = () => {
 			const w = pin.clientWidth, h = pin.clientHeight;
@@ -359,7 +382,7 @@
 			openRect = within(open, o);
 			railY = within(rail, o).y;
 			headH = parseFloat(getComputedStyle(track).getPropertyValue('--head')) || 64;
-			({ nudge, drop, from: from0 } = clearOf(o));
+			({ recede, far, nudge, drop, from: from0 } = clearOf(o));
 			const def = placeOf(ids[0]);
 			const f = frameOf(def, eng.plateOf(ids[0]), kind, full, def.arrive).photo;
 			photo.style.left = `${f.x}px`;
@@ -451,8 +474,8 @@
 				const pose = viewOf(def, u);
 				pose.cam[0] += PAN * (smooth(0, 1, out) - (1 - smooth(0, 1, into)));
 				if (i === 0) {
-					pose.nudge = nudge * (pose.hold ?? 0);
-					pose.drop = drop * (pose.hold ?? 0);
+					const k = pose.hold ?? 0;
+					Object.assign(pose, { back: 1 - (1 - recede) * k, nudge: nudge * k, drop: drop * k });
 				}
 				const view: View = {
 					id: ids[i],
@@ -523,9 +546,21 @@
 				const door = v.kind === 'door' && (i < N - 1 || eq > 0.5);
 				const src = still(ids[i], door ? 'door' : small ? 'tall' : 'wide');
 				if (el.getAttribute('src') !== src) el.src = src;
-				// a wide still is cropped where its way says (else about its middle), and comes down as its view does
-				el.style.objectPosition = door || small ? '' : stillCrop(id, false, v.rect, v.pose.nudge);
-				el.style.translate = door || small || !v.pose.drop ? '' : `0 ${v.pose.drop.toFixed(1)}px`;
+				// a wide still is cropped where its way says (else about its middle), and comes down as its view does;
+				// where the first place's view goes further than its crop can follow (clearOf `far`), the still draws
+				// back about the same corner as the dots and moves with them
+				const wide = !door && !small, away = wide && i === 0 && far;
+				el.style.objectPosition = wide ? stillCrop(id, false, v.rect, away ? 0 : v.pose.nudge) : '';
+				if (away) {
+					const q = frameOf(placeOf(id), eng.plateOf(id), kind, v.rect, { ...v.pose, back: 1, nudge: 0, drop: 0 }).photo;
+					const [u0, , top0] = v.pose.keep ?? [0, 1, 0];
+					el.style.transformOrigin = `${(q.x + u0 * q.w - v.rect.x).toFixed(1)}px ${(q.y + top0 * q.h - v.rect.y).toFixed(1)}px`;
+					el.style.scale = (v.pose.back ?? 1).toFixed(4);
+					el.style.translate = `${(v.pose.nudge ?? 0).toFixed(1)}px ${(v.pose.drop ?? 0).toFixed(1)}px`;
+				} else {
+					el.style.transformOrigin = el.style.scale = '';
+					el.style.translate = wide && v.pose.drop ? `0 ${v.pose.drop.toFixed(1)}px` : '';
+				}
 				Object.assign(el.style, { left: `${v.rect.x}px`, top: `${v.rect.y}px`, width: `${v.rect.w}px`, height: `${v.rect.h}px` });
 			});
 
