@@ -180,13 +180,20 @@
 		const ctl = new AbortController();
 		// a place that has only now come in takes its time from where the page stands, once
 		const fresh: Record<string, boolean> = {};
-		// which of the four doors that stand up at the end showed last frame: a door that comes into sight takes
-		// the moment of its still then, however long the doors have been opening
+		// The four doors that stand up at the end: whether each is still counted in sight, and how long it has been
+		// out of sight — on its own (too faint to draw, under the head line), folded away with the others, or with
+		// the whole stage (covered by the sheet, scrolled away), one count across all of these. Out for less than
+		// the engine waits before it starts a place over, a door is still counted in sight and runs on as it was;
+		// out for longer, it opens on the moment of its still the frame it is in sight again (its clock set to
+		// it, whatever it read), however long the doors have been opening. Returns whether this is that frame.
 		const shown: Record<string, boolean> = {};
-		// how long each has been out of sight: it counts as gone only after as long as the engine waits before it
-		// starts a place over (a door that slips under the head line, or out of reach for a frame, and is back at
-		// once runs on)
 		const lapse: Record<string, number> = {};
+		const sight = (id: string, seen: boolean, dt: number) => {
+			const first = seen && !shown[id];
+			lapse[id] = seen ? 0 : (lapse[id] ?? 0) + dt;
+			shown[id] = seen || (!!shown[id] && lapse[id] < IDLE);
+			return first;
+		};
 		// when each place's media came in: until then (and for good, if they never come) its still
 		// stands where its dots would be drawn, and gives way to them over half a second
 		const got: Record<string, number> = {};
@@ -272,23 +279,22 @@
 		const io = new IntersectionObserver(([e]) => (seen = e.isIntersecting), { rootMargin: '12% 0px' });
 		io.observe(track);
 
-		let raf = 0, last = performance.now(), at = -1, qa = 0, doorT = 0;
+		let raf = 0, last = performance.now(), at = -1, qa = 0;
 		const show = (el: HTMLElement, a: number, rise = 0) => {
 			el.style.opacity = a.toFixed(3);
 			el.style.visibility = a > 0.02 ? 'visible' : 'hidden';
 			if (rise) el.style.transform = `translate3d(0, ${((1 - a) * rise).toFixed(1)}px, 0)`;
 		};
-		// nothing of the stage shows: when it shows again the doors open afresh, each on the moment of its still
-		const away = () => {
-			doorT = 0;
-			for (const id in shown) shown[id] = false;
+		// nothing of the stage shows, nor any door (the engine holds the clocks meanwhile)
+		const away = (dt: number) => {
+			for (let i = 0; i < N - 1; i++) sight(ids[i], false, dt);
 		};
 		const frame = (now: number) => {
 			raf = requestAnimationFrame(frame);
 			const dt = Math.min(0.1, (now - last) / 1000);
 			last = now;
 			if (!seen) {
-				away();
+				away(dt);
 				eng.hold();
 				return;
 			}
@@ -308,7 +314,7 @@
 					// nothing of the stage shows
 					at = target;
 					qa = 0;
-					away();
+					away(dt);
 					eng.hold();
 					return;
 				}
@@ -321,9 +327,6 @@
 			qa += (clamp01((back - (1 - EARLY)) / SHRINK) - qa) * ease;
 			const q = qa < 0.0005 ? 0 : qa > 0.9995 ? 1 : qa;
 			const eq = q * q * (3 - 2 * q);
-			// the doors open on the moment their stills show, and run on from there
-			doorT = q > 0 ? doorT + dt : 0;
-			const opening = doorT < 0.3;
 
 			const openA = 1 - smooth(0.1, 0.32, p);
 			show(open, openA);
@@ -368,8 +371,8 @@
 				}
 				views.push(view);
 			}
-			if (q <= 0) for (const id in shown) shown[id] = false;
-			if (q > 0 && doorRects[N - 1]) {
+			if (q <= 0 || !doorRects[N - 1]) away(dt);
+			else {
 				// the other four stand up where the last place has made room, from the far side on
 				const edge = lerp(0, doorRects[N - 1].x, eq);
 				for (let i = 0; i < N - 1; i++) {
@@ -380,12 +383,9 @@
 					// in sight: drawn, and some of it below the head line (at the end the stage leaves upward while the
 					// page still touches it, and the doors with it; the head line has its own ground by then and hides
 					// what passes under it)
-					const seen = a > DRAWN && r.y + r.h > gone + headH, first = seen && !shown[ids[i]];
-					lapse[ids[i]] = seen ? 0 : (lapse[ids[i]] ?? 0) + dt;
-					shown[ids[i]] = seen || (!!shown[ids[i]] && lapse[ids[i]] < IDLE);
-					// the frame it comes into sight its clock is set to that moment, whatever it read before (a door held
-					// while the stage was covered keeps no clock of its own); while the doors open it reads no less
-					views.push({ id: ids[i], rect: r, kind: 'door', pose: def.work.door, morph: 1, alpha: a, work: 1, share: 0.55, floor: opening || fresh[ids[i]] ? def.moment : 0, start: first ? def.moment : undefined });
+					const first = sight(ids[i], a > DRAWN && r.y + r.h > gone + headH, dt);
+					// a place whose dots have only now come in takes the moment too, on the first frame it can
+					views.push({ id: ids[i], rect: r, kind: 'door', pose: def.work.door, morph: 1, alpha: a, work: 1, share: 0.55, floor: fresh[ids[i]] ? def.moment : 0, start: first ? def.moment : undefined });
 				}
 				names[N - 1].style.opacity = smooth(0.8, 1, eq).toFixed(3);
 			}
