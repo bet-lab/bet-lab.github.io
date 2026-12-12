@@ -185,7 +185,7 @@
 		// with the whole stage (covered by the sheet, scrolled away), one absence across all of these, timed by the
 		// clock on the wall (a hidden tab draws no frames, and the time it is away counts too). Back after less than
 		// the engine waits before it starts a place over, a door was still in sight and runs on as it was; after
-		// longer, it opens on the moment of its still that frame (its clock set to it, whatever it read), however
+		// that long or longer, it opens on the moment of its still that frame (its clock set to it, whatever it read), however
 		// long the doors have been opening. A door in sight when the tab is left goes on with the stage, which
 		// the hidden tab stops as a whole. Returns whether this is the frame it opens on its moment.
 		const shown: Record<string, boolean> = {};
@@ -285,7 +285,8 @@
 		const io = new IntersectionObserver(([e]) => (seen = e.isIntersecting), { rootMargin: '12% 0px' });
 		io.observe(track);
 
-		let raf = 0, last = performance.now(), at = -1, qa = 0;
+		// last: the previous frame's time (-1 before the first: a frame's time can come before this setup ran)
+		let raf = 0, last = -1, at = -1, qa = 0;
 		const show = (el: HTMLElement, a: number, rise = 0) => {
 			el.style.opacity = a.toFixed(3);
 			el.style.visibility = a > 0.02 ? 'visible' : 'hidden';
@@ -297,7 +298,7 @@
 		};
 		const frame = (now: number) => {
 			raf = requestAnimationFrame(frame);
-			const dt = Math.min(0.1, (now - last) / 1000);
+			const dt = last < 0 ? 0 : Math.min(0.1, Math.max(0, (now - last) / 1000));
 			last = now;
 			if (!seen) {
 				away(now);

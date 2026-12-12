@@ -36,7 +36,8 @@ export type View = {
 
 /** A film that colours a place's dots; at: the film time of the frame on the texture (-1 none yet). */
 type Film = { video: HTMLVideoElement; tex: WebGLTexture; at: number };
-/** rows: how many rows of dots the place was built with (the grain decides; never more than the plate has) */
+/** rows: how many rows of dots the place was built with (the grain decides; never more than the plate has);
+ * idle: how long no view has asked for it, counted from the first frame that does not (-1 while one does) */
 type Loaded = { def: Place; plate: Plate; rows: number; cloud: CloudGPU; flow: FlowGPU; film?: Film; clock: number; idle: number };
 
 /**
@@ -356,7 +357,7 @@ export class Points {
 		for (const [id, p] of this.loaded) {
 			const asked = views.filter((v) => v.id === id && v.work > 0.001 && v.alpha > 0.001);
 			if (asked.length) {
-				p.idle = 0;
+				p.idle = -1;
 				p.clock += dt;
 				// the turn of the cycle first, so that a floor asked on the same frame (a door that has just come into
 				// sight, a page that is moving) is not undone by it
@@ -365,7 +366,12 @@ export class Points {
 				if (start !== undefined) p.clock = start;
 				const floor = Math.max(...asked.map((v) => v.floor ?? 0));
 				if (floor > p.clock) p.clock = floor;
-			} else if ((p.idle += dt) > IDLE) p.clock = 0;
+			} else {
+				// the time up to this frame went to the last frame that asked: the count starts here (so it never runs
+				// ahead of a stage that times an absence from the first frame a view is gone)
+				p.idle = p.idle < 0 ? 0 : p.idle + dt;
+				if (p.idle > IDLE) p.clock = 0;
+			}
 			// a film plays while its place is seen, and its newest frame colours the dots
 			const f = p.film;
 			if (f) {
