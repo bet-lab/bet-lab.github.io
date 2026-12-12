@@ -6,6 +6,9 @@ import { DotsGL, type CloudGPU, type FlowGPU, type Lens, type Rect } from './gl.
 import type { Grain } from './grain.js';
 import { placeOf, type Kind, type Place, type Plate, type Pose } from './places.js';
 
+/** the least alpha a view is drawn at (below it a place's clock may run, but nothing of it shows) */
+export const DRAWN = 0.002;
+
 export type View = {
 	id: TopicId;
 	rect: Rect;
@@ -377,7 +380,7 @@ export class Points {
 		this.glx.begin(this.time);
 		for (const v of views) {
 			const p = this.loaded.get(v.id);
-			if (!p || v.alpha <= 0.002 || v.rect.w < 2 || v.rect.h < 2) continue;
+			if (!p || v.alpha <= DRAWN || v.rect.w < 2 || v.rect.h < 2) continue;
 			const { lens, cell } = frameOf(p.def, p.plate, v.kind, v.rect, v.pose, p.rows);
 			const t = v.text;
 			this.glx.view(v.rect, lens, t ? [t.x + t.w / 2, t.y + t.h / 2, t.w / 2, t.h / 2] : [0, 0, 0, 0], t ? (v.textA ?? 1) : 0, v.nav ?? -200);

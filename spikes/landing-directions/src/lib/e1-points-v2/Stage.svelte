@@ -17,7 +17,7 @@
 	import { getSite, media, still, stillCrop } from './context.js';
 	import { sceneOf, say } from './copy.js';
 	import Doors from './Doors.svelte';
-	import { frameOf, Points, watchRatio, type View } from './engine/engine.js';
+	import { DRAWN, frameOf, Points, watchRatio, type View } from './engine/engine.js';
 	import type { Rect } from './engine/gl.js';
 	import { GRAIN } from './engine/grain.js';
 	import { placeOf, type Kind, type Pose } from './engine/places.js';
@@ -373,7 +373,9 @@
 					const a = i === N - 2 ? smooth(0.8, 1, eq) : smooth(r.x + r.w, r.x + r.w + full.w * 0.09, edge);
 					names[i].style.opacity = a.toFixed(3);
 					const def = placeOf(ids[i]);
-					const seen = a > 0.001, first = seen && !shown[ids[i]];
+					// in sight: drawn, and some of it on the screen (at the end the stage leaves upward while the page
+					// still touches it, and the doors with it)
+					const seen = a > DRAWN && r.y + r.h > gone, first = seen && !shown[ids[i]];
 					shown[ids[i]] = seen;
 					// the frame it comes into sight its clock is set to that moment, whatever it read before (a door held
 					// while the stage was covered keeps no clock of its own); while the doors open it reads no less

@@ -205,9 +205,16 @@
 				object-position: var(--at, 50%) 50%;
 			}
 		}
+		/* without container units (Safari before 16) the chart's far end is still kept: at that share the still's
+		   point at the far end of the chart never passes the box's right edge */
 		.poster img.span {
-			--iw: max(100cqw, 100cqh * var(--wide));
-			object-position: calc(-1 * max(var(--to) * var(--iw) - 100cqw, min((var(--iw) - 100cqw) / 2, var(--from) * var(--iw)))) 50%;
+			object-position: calc(var(--to) * 100%) 50%;
+		}
+		@supports (width: 1cqw) {
+			.poster img.span {
+				--iw: max(100cqw, 100cqh * var(--wide));
+				object-position: calc(-1 * max(var(--to) * var(--iw) - 100cqw, min((var(--iw) - 100cqw) / 2, var(--from) * var(--iw)))) 50%;
+			}
 		}
 	}
 	canvas {
