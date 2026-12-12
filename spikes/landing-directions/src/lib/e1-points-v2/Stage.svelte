@@ -180,18 +180,24 @@
 		const ctl = new AbortController();
 		// a place that has only now come in takes its time from where the page stands, once
 		const fresh: Record<string, boolean> = {};
-		// The four doors that stand up at the end: whether each is still counted in sight, and how long it has been
-		// out of sight — on its own (too faint to draw, under the head line), folded away with the others, or with
-		// the whole stage (covered by the sheet, scrolled away), one count across all of these. Out for less than
-		// the engine waits before it starts a place over, a door is still counted in sight and runs on as it was;
-		// out for longer, it opens on the moment of its still the frame it is in sight again (its clock set to
-		// it, whatever it read), however long the doors have been opening. Returns whether this is that frame.
+		// The four doors that stand up at the end: whether each has been in sight, and when it last went out of
+		// sight — on its own (too faint to draw, under the head line or the sheet), folded away with the others, or
+		// with the whole stage (covered by the sheet, scrolled away), one absence across all of these, timed by the
+		// clock on the wall (a hidden tab draws no frames, and the time it is away counts too). Back after less than
+		// the engine waits before it starts a place over, a door was still in sight and runs on as it was; after
+		// longer, it opens on the moment of its still that frame (its clock set to it, whatever it read), however
+		// long the doors have been opening. A door in sight when the tab is left goes on with the stage, which
+		// the hidden tab stops as a whole. Returns whether this is the frame it opens on its moment.
 		const shown: Record<string, boolean> = {};
-		const lapse: Record<string, number> = {};
-		const sight = (id: string, seen: boolean, dt: number) => {
-			const first = seen && !shown[id];
-			lapse[id] = seen ? 0 : (lapse[id] ?? 0) + dt;
-			shown[id] = seen || (!!shown[id] && lapse[id] < IDLE);
+		const left: Record<string, number> = {};
+		const sight = (id: string, seen: boolean, now: number) => {
+			if (!seen) {
+				left[id] ??= now;
+				return false;
+			}
+			const first = !shown[id] || (left[id] !== undefined && now - left[id] >= IDLE * 1000);
+			shown[id] = true;
+			delete left[id];
 			return first;
 		};
 		// when each place's media came in: until then (and for good, if they never come) its still
@@ -286,15 +292,15 @@
 			if (rise) el.style.transform = `translate3d(0, ${((1 - a) * rise).toFixed(1)}px, 0)`;
 		};
 		// nothing of the stage shows, nor any door (the engine holds the clocks meanwhile)
-		const away = (dt: number) => {
-			for (let i = 0; i < N - 1; i++) sight(ids[i], false, dt);
+		const away = (now: number) => {
+			for (let i = 0; i < N - 1; i++) sight(ids[i], false, now);
 		};
 		const frame = (now: number) => {
 			raf = requestAnimationFrame(frame);
 			const dt = Math.min(0.1, (now - last) / 1000);
 			last = now;
 			if (!seen) {
-				away(dt);
+				away(now);
 				eng.hold();
 				return;
 			}
@@ -305,16 +311,18 @@
 			// and what stands on the stage goes before it reaches the head line, not under it
 			const clear = (y: number) => (gone > 0 ? smooth(headH + 4, headH + 56, y - gone) : 1);
 			// the sheet: how far it has come over the stage, and how far it has left it again
-			let cover = 0, back = -1;
+			let cover = 0, back = -1, sheetTop = Infinity, sheetEnd = -Infinity;
 			if (body) {
 				const r = body.getBoundingClientRect();
 				cover = clamp01((full.h - r.top) / full.h);
 				back = (full.h - r.bottom) / full.h;
+				sheetTop = r.top;
+				sheetEnd = r.bottom;
 				if (r.top <= 0 && r.bottom >= full.h) {
 					// nothing of the stage shows
 					at = target;
 					qa = 0;
-					away(dt);
+					away(now);
 					eng.hold();
 					return;
 				}
@@ -371,7 +379,7 @@
 				}
 				views.push(view);
 			}
-			if (q <= 0 || !doorRects[N - 1]) away(dt);
+			if (q <= 0 || !doorRects[N - 1]) away(now);
 			else {
 				// the other four stand up where the last place has made room, from the far side on
 				const edge = lerp(0, doorRects[N - 1].x, eq);
@@ -380,10 +388,12 @@
 					const a = i === N - 2 ? smooth(0.8, 1, eq) : smooth(r.x + r.w, r.x + r.w + full.w * 0.09, edge);
 					names[i].style.opacity = a.toFixed(3);
 					const def = placeOf(ids[i]);
-					// in sight: drawn, and some of it below the head line (at the end the stage leaves upward while the
-					// page still touches it, and the doors with it; the head line has its own ground by then and hides
-					// what passes under it)
-					const first = sight(ids[i], a > DRAWN && r.y + r.h > gone + headH, dt);
+					// in sight: drawn, and some of it on the screen below the head line and not under the sheet (at the
+					// end the stage leaves upward while the page still touches it, and the doors with it; the head line
+					// has its own ground by then and hides what passes under it; going back up, the sheet comes down
+					// over the doors before they have folded)
+					const lo = Math.max(r.y - gone, headH), hi = Math.min(r.y + r.h - gone, full.h);
+					const first = sight(ids[i], a > DRAWN && hi > lo && !(sheetTop <= lo && sheetEnd >= hi), now);
 					// a place whose dots have only now come in takes the moment too, on the first frame it can
 					views.push({ id: ids[i], rect: r, kind: 'door', pose: def.work.door, morph: 1, alpha: a, work: 1, share: 0.55, floor: fresh[ids[i]] ? def.moment : 0, start: first ? def.moment : undefined });
 				}
