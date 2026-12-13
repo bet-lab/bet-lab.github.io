@@ -18,10 +18,14 @@ import './e.css';
 /** how many People pages are open (one, and a moment two while one gives way to the other) */
 let open = 0;
 
+/** The form shown. It changes only when the address's key does: the query's other keys leave the frames, and what has
+ * been seen of them, alone. */
+const shown = $derived(picOf());
+
 /** Called by each People page: while it is open, the document says which form its frames take. */
 export const usePics = () => {
 	$effect(() => {
-		const v = picOf();
+		const v = shown;
 		if (!v) return;
 		const root = document.documentElement;
 		open++;
@@ -81,8 +85,9 @@ const report = (entries: IntersectionObserverEntry[]) => {
 
 const make = (head: number) => {
 	under = head;
-	// the second threshold reports the first bit of a frame past the edge it was touching
-	return new IntersectionObserver(report, { rootMargin: `${-head}px 0px 0px`, threshold: [0, 0.001] });
+	// the second threshold reports the first bit of a frame past the edge it was touching: far under the least step of
+	// a layout (1/64 px) over the tallest frame, so any of it showing is past it
+	return new IntersectionObserver(report, { rootMargin: `${-head}px 0px 0px`, threshold: [0, 1e-6] });
 };
 
 /** After a resize: if the head line changed height, the frames are watched again under the new one. */
@@ -100,7 +105,7 @@ const refit = () => {
 
 /** The attachment of a frame: watched while a form is shown, and left alone otherwise. */
 export const frame = (el: HTMLElement) => {
-	if (!picOf()) return;
+	if (!shown) return;
 	if (!watcher) {
 		watcher = make(headAt(el));
 		window.addEventListener('resize', refit);

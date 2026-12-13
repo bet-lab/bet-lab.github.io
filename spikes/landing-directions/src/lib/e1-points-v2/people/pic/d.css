@@ -32,7 +32,8 @@
 }
 
 @media (hover: hover) {
-	:root[data-pics='d'] [data-member]:hover [data-frame] {
+	:root[data-pics='d'] [data-member]:hover [data-frame],
+	:root[data-pics='d'] a:hover > [data-frame] {
 		background-color: #0e1722;
 	}
 	:root[data-pics='d'] [data-member]:hover [data-frame] img,

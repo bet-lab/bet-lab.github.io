@@ -26,6 +26,14 @@
 /* While a frame waits out of the window and while it comes in, its way in is the form's keyframes alone: a hover's
    transition started by the step out of waiting would otherwise run over them (a transition outranks an animation), and
    a frame going into waiting is out of sight at once. (b's ring lights by its own transition on the way in.) */
+/* the phone menu covers the page on its own ground: what turns or breathes behind it rests until it closes */
+:root[data-pics]:has(#e1v2-menu) [data-frame],
+:root[data-pics]:has(#e1v2-menu) [data-frame] img,
+:root[data-pics]:has(#e1v2-menu) [data-frame]::before,
+:root[data-pics]:has(#e1v2-menu) [data-frame]::after {
+	animation-play-state: paused;
+}
+
 @media (prefers-reduced-motion: no-preference) {
 	:root[data-pics] [data-frame][data-pic-wait],
 	:root[data-pics] [data-frame][data-pic-in],
