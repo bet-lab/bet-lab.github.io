@@ -6,8 +6,8 @@
 //
 // A form's still look is plain style: without scripts, or with reduced motion, the frame stands still. The script adds
 // the way in — a frame coming into the window for the first time shows it (`data-pic-in`) — and says which frames are in
-// the window (`data-pic-live`). Nothing else moves on its own: what turns or breathes does so only while its member is
-// pointed at, and rests where it is when let go.
+// the window (`data-pic-live`). Nothing else moves on its own, and nothing for long: what a form changes when its member
+// is pointed at (a's pebble taking a breath, b's ring turning a quarter) is a short transition there and back.
 import { picOf } from './which.js';
 import './frame.css';
 import './a.css';
@@ -395,7 +395,7 @@ const changing = () => {
 	return false;
 };
 
-/** a keyframe animation that moves, turns, sizes or rounds what a frame draws (e's print laid down, a's pebble breathing) */
+/** a keyframe animation that moves, turns, sizes or rounds what a frame draws (e's print laid down) */
 const shaping = new WeakMap<Animation, boolean>();
 const shapes = /^(rotate|scale|translate|transform|border\w*Radius|--pic-drawn-\w+)$/;
 const reshapes = (a: Animation) => {

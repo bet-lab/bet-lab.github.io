@@ -1,11 +1,10 @@
 /* b · a picture in orbit. The picture is a disc inside the frame, and round it runs a ring of dots, the lab's own mark
-   (the renewable systems' loop that keeps going round), with a short amber run on it, each frame's at its own point.
-   The ring is as wide as the frame and stands a little low in it, so the picture stays near the name. Pointing at a
-   member (or reaching the card with the keyboard): the picture swells towards the ring, the ring draws in to meet it
-   and goes round (once in forty seconds) for as long as it is pointed at, resting where it is when it is let go.
-   Nothing turns on its own: what moves without being pointed at is the way in alone. Coming into the window: the
-   picture grows out of the middle and the ring lights. The small pictures carry a ring of twenty dots that turns a
-   little when their link is pointed at. */
+   (the renewable systems' loop that keeps going round), with a short amber run on it, each card's a fifth of a turn on
+   from the one before. The ring is as wide as the frame and stands a little low in it, so the picture stays near the
+   name. Pointing at a member (or reaching the card with the keyboard): the picture swells towards the ring, the ring
+   draws in to meet it and its run goes a quarter of the way round, and back when let go. Nothing moves on its own but
+   the way in, and nothing moves for long: coming into the window, the picture grows out of the middle and the ring
+   lights. The small pictures carry a ring of twenty dots that turns a little when their link is pointed at. */
 :root[data-pics='b'] [data-frame] {
 	--d: 82%;
 	--cy: 55%;
@@ -57,7 +56,7 @@
 	opacity: 1;
 	transition: scale 0.6s var(--ease);
 }
-/* the ring (on a card and at the head, held at its own point of the turn below) */
+/* the ring */
 :root[data-pics='b'] [data-frame]::after {
 	content: '';
 	position: absolute;
@@ -74,11 +73,10 @@
 		scale 0.6s var(--ease),
 		opacity 0.6s var(--ease);
 }
-/* the turn, held: each ring on a card or at the head stands at its own point of it (a paused animation draws the moment
-   it is at, in every setting), and goes round only while its member is pointed at (below) */
+/* on a card and at the head, the run stands a fifth of a turn on from the card before it */
 :root[data-pics='b'] [data-frame='card']::after,
 :root[data-pics='b'] [data-frame='head']::after {
-	animation: pic-b-turn 40s linear calc(var(--k) * -8s) infinite paused;
+	rotate: calc(var(--k) * 72deg);
 }
 
 /* An engine without container units (Safari before 16) sizes a card of the list by what it holds: there the picture
@@ -108,6 +106,7 @@
 	:root[data-pics='b'] [data-member]:hover [data-frame]::after {
 		opacity: 1;
 		scale: 0.95;
+		rotate: calc(var(--k) * 72deg + 90deg);
 	}
 	/* drawn in about the same middle, the ring's dots stand from 17.5% to 92.5% of the frame's height, 3.12 hundredths of
 	   its width in from each side */
@@ -128,6 +127,7 @@
 :root[data-pics='b'] [data-member]:has(a:focus-visible) [data-frame]::after {
 	opacity: 1;
 	scale: 0.95;
+	rotate: calc(var(--k) * 72deg + 90deg);
 }
 :root[data-pics='b'] [data-member]:has(a:focus-visible) [data-frame] {
 	--pic-drawn-top: 0.175;
@@ -146,6 +146,12 @@
 			rotate 0.7s var(--ease),
 			opacity 0.6s var(--ease);
 	}
+	:root[data-pics='b'] [data-frame='card']::after {
+		transition:
+			scale 0.6s var(--ease),
+			opacity 0.6s var(--ease),
+			rotate 1.1s var(--ease);
+	}
 	/* the box watched draws in with the ring, at its pace (the box's own edges move, so that it does as well where the
 	   fractions it is laid by are not registered); as the ring, not while the frame waits or comes in */
 	:root[data-pics='b'] [data-frame='card']:not([data-pic-wait], [data-pic-in]) > [data-pic-drawn] {
@@ -155,20 +161,9 @@
 			bottom 0.6s var(--ease),
 			left 0.6s var(--ease);
 	}
-	/* the ring lights on the way in (keyframes, as every way in, so that the phone menu holds it too); a ring held at its
-	   point of the turn stays there */
+	/* the ring lights on the way in (keyframes, as every way in, so that the phone menu holds it too) */
 	:root[data-pics='b'] [data-frame][data-pic-in]::after {
 		animation: pic-b-light 1.2s var(--ease) calc(var(--k) * 90ms + 0.3s) backwards;
-	}
-	:root[data-pics='b'] [data-frame='card'][data-pic-in]::after,
-	:root[data-pics='b'] [data-frame='head'][data-pic-in]::after {
-		animation:
-			pic-b-turn 40s linear calc(var(--k) * -8s) infinite paused,
-			pic-b-light 1.2s var(--ease) calc(var(--k) * 90ms + 0.3s) backwards;
-	}
-	/* pointed at (or reached with the keyboard), the ring goes round */
-	:root[data-pics='b'] [data-member]:has(a:focus-visible) [data-frame]::after {
-		animation-play-state: running;
 	}
 	/* waiting is out of sight whatever points at the card (its name may be in the window before its picture) */
 	:root[data-pics='b'] [data-frame][data-pic-wait] img,
@@ -184,11 +179,6 @@
 		animation: pic-b-in 0.9s cubic-bezier(0.3, 1.35, 0.5, 1) calc(var(--k) * 90ms) backwards;
 	}
 }
-@media (hover: hover) and (prefers-reduced-motion: no-preference) {
-	:root[data-pics='b'] [data-member]:hover [data-frame]::after {
-		animation-play-state: running;
-	}
-}
 @media (prefers-reduced-motion: reduce) {
 	:root[data-pics='b'] [data-frame],
 	:root[data-pics='b'] [data-frame]::before,
@@ -198,14 +188,6 @@
 	}
 }
 
-@keyframes pic-b-turn {
-	from {
-		rotate: 0deg;
-	}
-	to {
-		rotate: 360deg;
-	}
-}
 @keyframes pic-b-light {
 	from {
 		opacity: 0;

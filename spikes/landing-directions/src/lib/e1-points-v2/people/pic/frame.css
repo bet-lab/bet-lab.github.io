@@ -61,8 +61,8 @@
 }
 
 /* The phone menu covers the page on its own ground and a panel of the head line (Research, Publications, Software)
-   covers its top and darkens the rest: what turns, breathes or comes in rests until they close (every way in is
-   keyframes, so it rests too). Contact's panel is small: only a frame wholly under it rests (pic.svelte.ts says which).
+   covers its top and darkens the rest: what comes in rests until they close (every way in is keyframes, the only
+   ones a form runs). Contact's panel is small: only a frame wholly under it rests (pic.svelte.ts says which).
    Each rule outranks a form's own (the panel's name in it), as a form's `animation` sets the play state again. */
 :root[data-pics]:has(#e1v2-menu, #e1v2-research, #e1v2-publications, #e1v2-software) [data-frame],
 :root[data-pics]:has(#e1v2-menu, #e1v2-research, #e1v2-publications, #e1v2-software) [data-frame] img,
