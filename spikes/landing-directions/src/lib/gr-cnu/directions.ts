@@ -33,5 +33,8 @@ export const directions: Direction[] = [
 	{ slug: 'seam', round: 4, label: 'M2', name: 'Two halves, one place', nameKo: '두 장, 한 곳 — 오래된 거리의 사진 두 장이 가로등 기둥에서 맞닿아 열리고, 다섯 분야마다 같은 건물의 설계의 답과 공학의 답이 그 장소의 기둥 · 멀리언 · 전봇대에서 맞닿으며, 끝에서 첫 거리가 같은 구도로 고쳐진 채 돌아온다' },
 	{ slug: 'seam-v2', round: 4, label: 'M2 v2', name: 'M2 revised: one line under each joined place', nameKo: 'M2 수정판 — 두 사진 아래 나뉘어 붙던 설계와 공학의 답을 걷고, 맞닿은 한 장소 아래에 바뀌는 모습 한 줄로' },
 	{ slug: 'hands', round: 4, label: 'M3', name: 'One problem, two answers', nameKo: '한 문제, 두 갈래의 답 — 다섯 자리의 문제를 설계와 공학이 고친 두 컷이 같은 모양에서 끊겨 잇고, 고친 보건소와 처음과 같은 옥상에서 본 고친 동네를 지나 하늘로 오르며 사업단 이름으로 닫는다' },
-	{ slug: 'hands-v2', round: 4, label: 'M3 v2', name: 'M3 revised: the problem, then how the place changes', nameKo: 'M3 수정판 — 문제 · 설계 · 공학 세 줄을 걷고, 자리마다 문제 한 줄과 바뀌는 모습 한 줄로' }
+	{ slug: 'hands-v2', round: 4, label: 'M3 v2', name: 'M3 revised: the problem, then how the place changes', nameKo: 'M3 수정판 — 문제 · 설계 · 공학 세 줄을 걷고, 자리마다 문제 한 줄과 바뀌는 모습 한 줄로' },
+	// Round 5: the whole site, landing to inner pages, as one set (as betlab's round 11). The landing is M1 v3's
+	// walk word for word; the pages under it share its dusk header and its tracing paper. E for end to end.
+	{ slug: 'e1-drawn', round: 5, label: 'E1', name: 'The whole site on tracing paper', nameKo: '트레이싱지 위의 사이트 한 벌 — M1 v3의 걸음을 랜딩으로, 그린리모델링 소개 · 교육과정 · 소식 · 활동 · 지원 안내 · 로그인과 과정생 포털까지 같은 해 질 녘 머리와 트레이싱지 바탕으로 잇는다' }
 ];

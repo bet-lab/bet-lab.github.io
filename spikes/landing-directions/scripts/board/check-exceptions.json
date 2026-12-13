@@ -6,6 +6,12 @@
 			"slug": "site",
 			"check": "directions",
 			"reason": "사이트 뼈대(머리줄 · 메뉴 · 주제 페이지, notes/site.md) — 시안이 아니라 보드에 올리지 않는다"
+		},
+		{
+			"project": "gr-cnu",
+			"slug": "drawn-v3",
+			"check": "directions",
+			"reason": "글을 다듬는 중인 M1 v3 — 보드 등록은 글이 정해진 뒤에 한다(notes/gr-cnu/drawn-v3.md). 같은 걸음이 E1(e1-drawn)의 랜딩으로 보드에 선다"
 		}
 	]
 }
