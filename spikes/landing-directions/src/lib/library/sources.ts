@@ -95,6 +95,12 @@ export const sources: RefSource[] = [
 		what: '첫 묶음과도 서로도 겹치지 않는 랜딩 구상, 둘째 묶음'
 	},
 	{
+		id: 'dartwork-ideas-landing',
+		date: '2026-12-13',
+		session: 'dartwork 구상 12편을 랜딩으로 발전',
+		what: '두 묶음의 구상 12편을 각각 머리줄부터 연락까지 갖춘 랜딩으로 키운 판'
+	},
+	{
 		id: 'gr-cnu-refero',
 		date: '2026-12-10',
 		session: 'GR 인재양성 공개 사이트 — 허브 등록과 레퍼런스 탐색',
