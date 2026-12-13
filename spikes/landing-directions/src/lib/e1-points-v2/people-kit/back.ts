@@ -4,9 +4,9 @@
 // keeps how far it was scrolled and whose profile it went to, and that member's card picture takes the
 // name of the picture on the profile, so the one frame carries over from the card to the head of the
 // profile (the site's frame runs the transition; with reduced motion or without view transitions the
-// page just changes). A card picture still waiting or coming in is not carried over: the profile comes
-// as it does by any other way, its picture with the page; so too, coming back, for a profile picture still waiting or
-// coming in. A card opened in another tab is no leaving: this list stays as it is. Coming
+// page just changes). A picture still waiting or coming in, the card's or, coming back, the profile's, is not carried
+// over (the frames' own style takes its name for that change): the page comes as it does by any other way, its picture
+// with the page. A card opened in another tab is no leaving: this list stays as it is. Coming
 // back — by a link or the browser's history — the list stands where it was, the picture of the member
 // come back from takes the name again (the profile's picture goes back into the card), and the focus
 // is on that member's link: by a link it is brought in sight under the site's head; by the history the
@@ -33,21 +33,6 @@ const name = (list: HTMLElement, prefix: string, slug: string | null) => {
 	for (const el of list.querySelectorAll<HTMLElement>('[data-pic]')) el.style.viewTransitionName = '';
 	const pic = slug ? picOf(list, slug) : null;
 	if (pic && standing(pic)) pic.style.viewTransitionName = picName(prefix, slug!);
-};
-
-/**
- * Called once by a profile with its picture and the name it carries. Leaving the profile, the picture has its name only
- * if it is drawn: while it is still waiting to come in, or coming in, it goes without for that change of page, so that
- * a frame not yet drawn is not carried into the card of the list (the list comes as it does by any other way). Each
- * leaving says it afresh, as the picture may stay (the same profile in the other language) and be drawn by the next.
- * Called after the site's frame, which starts the transition in its own onNavigate: the old page is taken only at the
- * next frame, as this leaves it.
- */
-export const profileWay = (pic: () => HTMLElement | undefined, own: () => string) => {
-	onNavigate(() => {
-		const el = pic();
-		if (el) el.style.viewTransitionName = standing(el) ? own() : '';
-	});
 };
 
 /**

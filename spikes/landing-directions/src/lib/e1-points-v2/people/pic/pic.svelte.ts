@@ -89,8 +89,10 @@ const drawnIn = (el: HTMLElement) => {
 	const box = document.createElement('span');
 	box.dataset.picDrawn = '';
 	box.setAttribute('aria-hidden', 'true');
+	// (a form may cut more from the foot than a share of the height: `--pic-drawn-trim`, a length — c's empty band under its
+	// last row of dots, which a height that is no whole number of rows leaves)
 	box.style.cssText =
-		'position: absolute; inset: calc(var(--pic-drawn-top, 0) * 100%) calc(var(--pic-drawn-side, 0) * 100%) calc(var(--pic-drawn-foot, 0) * 100%); pointer-events: none;';
+		'position: absolute; inset: calc(var(--pic-drawn-top, 0) * 100%) calc(var(--pic-drawn-side, 0) * 100%) calc(var(--pic-drawn-foot, 0) * 100% + var(--pic-drawn-trim, 0px)); pointer-events: none;';
 	el.append(box);
 	frames.set(box, el);
 	return box;
@@ -184,53 +186,77 @@ const shapeAt = (cx: number, cy: number, w: number, h: number, r: number[], deg:
 	return { cx, cy, cos: Math.cos(turn), sin: Math.sin(turn), s, w, h, r, ...within };
 };
 
-/** an oval a form gives (its middle across and down, its radii across and down, as percentages of the box's width and
- * height), in the box's own measure from its middle; none when the form gives none */
-const ovalOf = (v: string, w: number, h: number) => {
+/** an oval a form gives (its middle across and down, its radii across and down, as percentages of the frame's width and
+ * height), in the box's own measure from the box's middle, the frame's left and top edge and its sides being given in
+ * that measure; none when the form gives none */
+const ovalOf = (v: string, fl: number, ft: number, fw: number, fh: number) => {
 	const n = v.trim().split(/\s+/).map((q) => (q.endsWith('%') ? parseFloat(q) / 100 : NaN));
 	if (n.length !== 4 || !n.every((q) => Number.isFinite(q)) || n[2] <= 0 || n[3] <= 0) return undefined;
-	return [(n[0] - 0.5) * w, (n[1] - 0.5) * h, n[2] * w, n[3] * h];
+	return [fl + n[0] * fw, ft + n[1] * fh, n[2] * fw, n[3] * fh];
 };
-/** What a form draws within its box, in the box's own measure: the oval it draws nothing past (`--pic-drawn-oval`); and,
+/** What a form draws within the frame, in the box's own measure: the oval it draws nothing past (`--pic-drawn-oval`); and,
  * where it draws only dots between a whole middle and that oval, the middle (`--pic-drawn-fill`, an oval drawn whole) and
- * the dots (`--pic-drawn-grid`: their pitch, the first row's middle from the box's top, their radius — every column about
- * the box's middle). The dots and the middle are taken grown (c's way in grows them from none). Nothing of it when the form
- * gives no oval, or while it still draws past it (`--pic-drawn-past` above 0: c's outer dots fading after a pointer
- * leaves, the oval already back): then the box is drawn whole. */
+ * the dots (`--pic-drawn-grid`: their pitch, the first row's middle from the frame's top, their radius — every column about
+ * the frame's middle). The frame is the box with what is cut from it put back (the box's own insets: c cuts the empty band
+ * under its last row of dots). The dots and the middle are taken grown (c's way in grows them from none). Nothing of it
+ * when the form gives no oval, or while it still draws past it (`--pic-drawn-past` above 0: c's outer dots fading after a
+ * pointer leaves, the oval already back): then the box is drawn whole. */
 const withinOf = (bs: CSSStyleDeclaration, w: number, h: number): Within => {
 	if (numberIn(bs.getPropertyValue('--pic-drawn-past')) > 0) return {};
-	const o = ovalOf(bs.getPropertyValue('--pic-drawn-oval'), w, h);
+	const [it, ir, ib, il] = [bs.top, bs.right, bs.bottom, bs.left].map(numberIn);
+	const fl = -w / 2 - il;
+	const ft = -h / 2 - it;
+	const fw = w + il + ir;
+	const fh = h + it + ib;
+	const o = ovalOf(bs.getPropertyValue('--pic-drawn-oval'), fl, ft, fw, fh);
 	if (!o) return {};
 	const g = bs.getPropertyValue('--pic-drawn-grid').trim().split(/\s+/).map(numberIn);
-	const grid = g.length === 3 && g[0] > 0 && g[2] > 0 ? g : undefined;
-	return { o, fill: grid && ovalOf(bs.getPropertyValue('--pic-drawn-fill'), w, h), grid };
+	const grid = g.length === 3 && g[0] > 0 && g[2] > 0 ? [g[0], ft + g[1], g[2], fl + fw / 2] : undefined;
+	return { o, fill: grid && ovalOf(bs.getPropertyValue('--pic-drawn-fill'), fl, ft, fw, fh), grid };
 };
-const inOval = (o: number[], x: number, y: number) => ((x - o[0]) / o[2]) ** 2 + ((y - o[1]) / o[3]) ** 2 < 1;
 const clamp = (v: number, lo: number, hi: number) => Math.min(Math.max(v, lo), hi);
-/** does a piece of the box (in its own measure) meet a dot of its grid where the dot lies inside the oval: for each dot
- * that reaches into the piece, the points of the piece within the dot nearest the dot's middle, nearest the oval's middle,
- * and along the way from the one middle to the other, say */
+/** Does a piece of the box (in its own measure) meet a dot of the grid inside the oval. For each dot that reaches into the
+ * piece, the oval's measure (below 1 inside) is least over the dot's part of the piece either at the point of the piece
+ * nearest the oval's middle, if that lies in the dot, or else on the dot's rim within the piece: there it is sought round
+ * the rim by degrees and where the rim crosses the piece's edges. */
 const gridMeets = (d: Drawn, l: number, r: number, t: number, b: number) => {
 	const o = d.o!;
-	const [pitch, row, rad] = d.grid!;
-	const top = -d.h / 2 + row;
-	const within = (x: number, y: number, px: number, py: number) => (px - x) ** 2 + (py - y) ** 2 < rad * rad;
-	for (let k = Math.ceil((l - rad) / pitch); k * pitch < r + rad; k++)
+	const [pitch, top, rad, mid] = d.grid!;
+	const measure = (x: number, y: number) => ((x - o[0]) / o[2]) ** 2 + ((y - o[1]) / o[3]) ** 2;
+	const inPiece = (x: number, y: number) => x >= l && x <= r && y >= t && y <= b;
+	const rim = rad * 0.9999;
+	for (let k = Math.ceil((l - rad - mid) / pitch); mid + k * pitch < r + rad; k++)
 		for (let j = Math.ceil((t - rad - top) / pitch); top + j * pitch < b + rad; j++) {
-			const x = k * pitch;
+			const x = mid + k * pitch;
 			const y = top + j * pitch;
-			const nx = clamp(x, l, r);
-			const ny = clamp(y, t, b);
-			if (!within(x, y, nx, ny)) continue;
-			if (inOval(o, nx, ny)) return true;
-			const ox = clamp(o[0], l, r);
-			const oy = clamp(o[1], t, b);
-			if (within(x, y, ox, oy) && inOval(o, ox, oy)) return true;
-			const away = Math.hypot(o[0] - x, o[1] - y);
-			if (away > 0) {
-				const ax = clamp(x + ((o[0] - x) / away) * rad * 0.999, l, r);
-				const ay = clamp(y + ((o[1] - y) / away) * rad * 0.999, t, b);
-				if (within(x, y, ax, ay) && inOval(o, ax, ay)) return true;
+			if ((clamp(x, l, r) - x) ** 2 + (clamp(y, t, b) - y) ** 2 >= rad * rad) continue;
+			const px = clamp(o[0], Math.max(l, x - rad), Math.min(r, x + rad));
+			const py = clamp(o[1], Math.max(t, y - rad), Math.min(b, y + rad));
+			if ((px - x) ** 2 + (py - y) ** 2 < rad * rad) {
+				if (measure(px, py) < 1) return true;
+				continue;
+			}
+			for (let i = 0; i < 360; i++) {
+				const a = (i * Math.PI) / 180;
+				const qx = x + Math.cos(a) * rim;
+				const qy = y + Math.sin(a) * rim;
+				if (inPiece(qx, qy) && measure(qx, qy) < 1) return true;
+			}
+			// where the rim crosses each edge of the piece
+			for (const [across, at] of [
+				[true, l],
+				[true, r],
+				[false, t],
+				[false, b]
+			] as const) {
+				const off = across ? at - x : at - y;
+				if (Math.abs(off) >= rim) continue;
+				const half = Math.sqrt(rim * rim - off * off);
+				for (const s of [-half, half]) {
+					const qx = across ? at : x + s;
+					const qy = across ? y + s : at;
+					if (inPiece(qx, qy) && measure(qx, qy) < 1) return true;
+				}
 			}
 		}
 	return false;

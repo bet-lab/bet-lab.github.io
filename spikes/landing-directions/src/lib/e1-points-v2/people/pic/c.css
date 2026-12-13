@@ -93,6 +93,13 @@
 		   oval, only the dots: the test sees the gaps between them as empty */
 		--pic-drawn-fill: 50% 44% 40% 40%;
 		--pic-drawn-grid: var(--pitch) var(--row) var(--pic-dot);
+		/* the rows run from the top; under the last one a band of up to the gap between rows is left empty, which the box
+		   the script watches leaves out (so that a foot coming into the window counts once a dot of it shows) — while the
+		   edge is drawn at all, the dots past the oval may reach there, and the box is the whole frame */
+		--pic-drawn-trim: calc(
+			max(0px, 100% - var(--row) - var(--pic-dot) - round(down, 100% + var(--pic-dot) - var(--row), var(--pitch))) *
+				(1 - min(1, var(--pic-edge) * 1000))
+		);
 	}
 	@media (hover: hover) {
 		:root[data-pics='c'] [data-member]:hover [data-frame],

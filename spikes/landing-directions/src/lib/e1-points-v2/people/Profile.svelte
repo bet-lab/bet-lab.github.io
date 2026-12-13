@@ -14,7 +14,7 @@
 	import { topics, topicsOf } from '#lib/site/topics.js';
 	import AreaMark from '../AreaMark.svelte';
 	import { getSite } from '../context.js';
-	import { picName, profileWay } from '../people-kit/back.js';
+	import { picName } from '../people-kit/back.js';
 	import { bioOf, bioPieces } from '../people-kit/bios.js';
 	import { say } from '../people-kit/copy.js';
 	import { isFaculty, standingOf } from '../people-kit/faculty.js';
@@ -47,12 +47,6 @@
 	);
 	const areaName = (id: string) => topics.find((x) => x.id === id)?.name ?? '';
 	usePics();
-	/** the picture at the head */
-	let head = $state<HTMLElement>();
-	profileWay(
-		() => head,
-		() => picName(prefix, p.slug)
-	);
 </script>
 
 <svelte:head>
@@ -70,7 +64,6 @@
 			data-pic
 			data-frame="head"
 			style:view-transition-name={picName(prefix, p.slug)}
-			bind:this={head}
 			{@attach frame}
 		>
 			{#if ph}<img {...ph} sizes="(max-width: 346px) 104px, (max-width: 500px) 30vw, (max-width: 937px) 150px, (max-width: 1100px) 16vw, (max-width: 1154px) 150px, (max-width: 1692px) 13vw, 220px" alt={p.name} decoding="async" />{/if}

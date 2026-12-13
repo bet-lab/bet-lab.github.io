@@ -75,6 +75,15 @@
 	animation-play-state: paused;
 }
 
+/* A frame still waiting or coming in is not drawn as it will stand: it carries no name across a change of page (the
+   list's card into the profile's head, or back), and the page it goes to comes as it does by any other way. The rule
+   is read when the browser takes the old page, so the name is the frame's at that moment; a frame drawn by then, or
+   one left on a page that goes on without a transition, keeps the name it has. */
+:root[data-pics] [data-frame][data-pic-wait],
+:root[data-pics] [data-frame][data-pic-in] {
+	view-transition-name: none !important;
+}
+
 /* While a frame waits out of the window and while it comes in, its way in is the form's keyframes alone: a hover's
    transition started by the step out of waiting would otherwise run over them (a transition outranks an animation), and
    a frame going into waiting is out of sight at once. A form's way in moves only what a point at the member leaves alone
