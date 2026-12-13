@@ -49,6 +49,20 @@ const TOLERANCE = 1;
 // write fewer weights or a coarser small cut and call it checked.
 const MASTERS = [32, 48, 64, 80];
 const SMALL_SIZES = [16, 21.9178, 32.8767];
+// Which letters the small cut draws differently from the normal cut beyond the wider sidebearing,
+// said here rather than read off the data. Since e1b28dd the e is one: its lower stroke opens with
+// the size, so its outline is carried at every small size as well. Every other letter has to be
+// the normal outline moved sideways, to the hundredth, or the run stops.
+const SMALL_REDRAWN = ['e'];
+// Of those letters, which numbers of the outline (counting the commands' numbers from 0, advance
+// left out) the small cut may move: the e's lower stroke, its curl, which is the seventh to the
+// thirteenth command. Every other number has to match the normal cut like any other letter's.
+const SMALL_MOVES = { e: [34, 56] };
+// Letters the font holds at more weights than the four masters, said here too. Since e1b28dd the
+// e is drawn at every weight the font has a state for (S 32, 40 … 80): its curled lower stroke
+// does not move in a straight line between S 32, 48, 64 and 80 (3.4 units off at S 56). So the e
+// is carried at all of them; the others stay at the four masters.
+const MASTERS_OF = { e: [32, 40, 48, 56, 64, 72, 80] };
 
 const read = (file) => {
 	try {
@@ -67,6 +81,11 @@ try {
 	fail(`${pathsFile} is not JSON`);
 }
 const [upm, ascender] = [positive(data.upm, 'upm'), positive(data.ascender, 'ascender')];
+// The round letters reach below the baseline (the e, by `descender` units: a number below zero, or
+// zero where nothing does). The wordmark's own box is still the b's height; the logo file's frame
+// is that box plus what reaches under it.
+const descender = finite(data.descender, 'descender');
+if (descender > 0) fail(`the path data's descender is above the baseline: ${descender}`);
 for (const ch of GLYPHS) if (!Array.isArray(data.glyphs?.[ch])) fail(`the path data has no states for ${ch}`);
 // A state is told by its weight, size, corner and e bar. With two under one name it is anyone's
 // guess which a reader takes, and holding one of them against the rest says nothing of the other:
@@ -88,10 +107,16 @@ const state = (ch, S, opsz) =>
 // its weight masters are — so the weights of the small-cut states are the masters to draw from.
 const small = data.glyphs[GLYPHS[0]].filter((s) => s.opsz !== NORMAL && s.corner === 100 && s.ebar === 4);
 const sizes = [...new Set(small.map((s) => positive(s.opsz, 'opsz')))].sort((a, b) => a - b);
-const weights = [...new Set(small.map((s) => positive(s.S, 'S')))].sort((a, b) => a - b);
-if (!sizes.length || weights.length < 2) fail('the path data has no small-cut states to take the masters from');
+// The path data draws the small cut at every weight the font has a state for (32, 40 … 80), not
+// only at the masters. The masters are the ones this takes from; each must be there at every small
+// size, and the weights between them are held against the masters further down (BETWEEN and the
+// weights the data gives).
+const smallWeights = [...new Set(small.map((s) => positive(s.S, 'S')))].sort((a, b) => a - b);
+const weights = MASTERS.filter((S) => smallWeights.some((v) => Math.abs(v - S) < 1e-3));
+if (!sizes.length || smallWeights.length < 2) fail('the path data has no small-cut states to take the masters from');
 const same = (a, b) => a.length === b.length && a.every((v, i) => Math.abs(v - b[i]) < 1e-3);
-if (!same(weights, MASTERS)) fail(`the weight masters in the path data are ${weights}, not ${MASTERS}`);
+if (!same(weights, MASTERS)) fail(`the weight masters ${MASTERS} are not all in the path data: it has ${smallWeights}`);
+if (smallWeights.some((S) => S < MASTERS[0] || S > MASTERS.at(-1))) fail(`the path data has small-cut weights outside the masters ${MASTERS}: ${smallWeights}`);
 if (!same(sizes, SMALL_SIZES)) fail(`the small-cut sizes in the path data are ${sizes}, not ${SMALL_SIZES}`);
 if (!(weights[0] < LOGO_WEIGHT && LOGO_WEIGHT < weights.at(-1))) fail(`the masters ${weights} do not hold the logo weight`);
 const smallCut = sizes.map((opsz) => {
@@ -119,7 +144,9 @@ if (smallCut.at(-1)[1] !== 0) fail('the largest small-cut state should match the
 // between two of them would come out with numbers missing.
 const glyphs = GLYPHS.map((ch) => {
 	let ops = null;
-	const at = weights.map((S) => {
+	const own = MASTERS_OF[ch] ?? weights;
+	for (const S of own) for (const opsz of [NORMAL, ...sizes]) if (!state(ch, S, opsz)) fail(`no state for ${ch} at S ${S}, opsz ${opsz}`);
+	const at = own.map((S) => {
 		const s = state(ch, S, NORMAL);
 		if (!s || !Array.isArray(s.commands) || !s.commands.length) fail(`no outline for ${ch} at S ${S}`);
 		const letters = s.commands.map((c) => (Array.isArray(c) && typeof c[0] === 'string' ? c[0] : '?')).join('');
@@ -134,24 +161,26 @@ const glyphs = GLYPHS.map((ch) => {
 		return nums;
 	});
 	if (new Set(at.map((n) => n.length)).size !== 1) fail(`${ch} has a different count of numbers between weights`);
-	return { ch, ops, at };
+	return { ch, ops, at, weights: own };
 });
 
 /** Between two masters every number moves in a straight line: that is how the font draws a weight. */
-const drawn = (g, S) => {
-	const i = Math.max(1, weights.findIndex((v) => v >= S));
-	const t = (S - weights[i - 1]) / (weights[i] - weights[i - 1]);
-	return g.at[i - 1].map((v, k) => v + (g.at[i][k] - v) * t);
+const drawnFrom = (rows, marks, S) => {
+	const i = Math.max(1, marks.findIndex((v) => v >= S));
+	const t = (S - marks[i - 1]) / (marks[i] - marks[i - 1]);
+	return rows[i - 1].map((v, k) => v + (rows[i][k] - v) * t);
 };
+const drawn = (g, S) => drawnFrom(g.at, g.weights, S);
 
 // The path data holds every master's outline more than once: the small cut redraws the same letter
 // at each of its sizes with only the sidebearing wider. So each master read above has copies to be
 // held against — the same numbers, moved sideways by half of what the advance gained. A master
 // damaged on its own no longer agrees with them. (What this cannot tell is a master the brand's
 // rules themselves drew differently everywhere; that is the brand's design, not damage.)
-for (const g of glyphs)
-	weights.forEach((S, k) => {
-		for (const opsz of sizes) {
+for (const g of glyphs) {
+	if (SMALL_REDRAWN.includes(g.ch)) g.small = sizes.map(() => []);
+	g.weights.forEach((S, k) => {
+		sizes.forEach((opsz, si) => {
 			const s = state(g.ch, S, opsz);
 			const shift = (s.advance - g.at[k][0]) / 2;
 			const nums = Array.isArray(s.commands) ? s.commands.flatMap((c) => c.slice(1)) : [];
@@ -159,9 +188,19 @@ for (const g of glyphs)
 				fail(`${g.ch} at S ${S}, opsz ${opsz} does not have the commands of the normal cut`);
 			// numbers come in x, y pairs; the path data is rounded to hundredths
 			const off = Math.max(...nums.map((v, i) => Math.abs(finite(v, `a number of ${g.ch}`) - (g.at[k][i + 1] + (i % 2 ? 0 : shift)))));
-			if (!(off <= 0.05)) fail(`${g.ch} at S ${S} is ${off.toFixed(2)} units from the same letter in the small cut (opsz ${opsz})`);
-		}
+			if (g.small) {
+				// Carried: the outline as drawn at this size, with the wider sidebearing taken out of x
+				// (the page puts it back, as it does for the other letters). The largest small size is
+				// the normal cut itself, and has to be.
+				g.small[si].push([g.at[k][0], ...nums.map((v, i) => finite(v, `a number of ${g.ch}`) - (i % 2 ? 0 : shift))]);
+				if (si === sizes.length - 1 && !(off <= 0.05)) fail(`${g.ch} at S ${S}, opsz ${opsz} should be the normal cut but is ${off.toFixed(2)} units off it`);
+				const [lo, hi] = SMALL_MOVES[g.ch];
+				const outside = Math.max(...nums.map((v, i) => (i >= lo && i <= hi ? 0 : Math.abs(v - (g.at[k][i + 1] + (i % 2 ? 0 : shift))))));
+				if (!(outside <= 0.05)) fail(`${g.ch} at S ${S}, opsz ${opsz} differs from the normal cut by ${outside.toFixed(2)} units outside the part the small cut redraws`);
+			} else if (!(off <= 0.05)) fail(`${g.ch} at S ${S} is ${off.toFixed(2)} units from the same letter in the small cut (opsz ${opsz})`);
+		});
 	});
+}
 
 // The path data also gives the letters at weights between the masters, straight from the brand's
 // own drawing rules. Those are not written out, but they are a second opinion on the masters: a
@@ -173,9 +212,11 @@ for (const S of BETWEEN)
 	if (!(S > weights[0] && S < weights.at(-1)) || weights.includes(S)) fail(`S ${S} is no longer a weight between the masters ${weights}: nothing to hold them against`);
 for (const g of glyphs) {
 	const given = data.glyphs[g.ch]
-		.filter((s) => s.opsz === NORMAL && s.corner === 100 && s.ebar === 4 && !weights.includes(s.S) && s.S > weights[0] && s.S < weights.at(-1))
+		.filter((s) => s.opsz === NORMAL && s.corner === 100 && s.ebar === 4 && !g.weights.includes(s.S) && s.S > g.weights[0] && s.S < g.weights.at(-1))
 		.map((s) => s.S);
-	for (const S of new Set([...BETWEEN, ...given])) {
+	// (A letter carried at every weight the path data has no state between has nothing to be held
+	// against here; its masters stand on the checks below and on the logo file.)
+	for (const S of new Set([...BETWEEN.filter((v) => !g.weights.includes(v)), ...given])) {
 		const s = state(g.ch, S, NORMAL);
 		if (!s) fail(`the path data does not draw ${g.ch} at S ${S}, which the masters are held against`);
 		const nums = [s.advance, ...(Array.isArray(s.commands) ? s.commands.flatMap((c) => c.slice(1)) : [])];
@@ -200,7 +241,7 @@ const paths = [...svg.matchAll(/<path fill="#17181b" d="([Mm][^"]+)"\/>/g)].map(
 if (paths.length !== WORD.length || all.length !== WORD.length)
 	fail(`expected ${WORD.length} ink paths in the logo file and nothing else, found ${paths.length} of ${all.length}`);
 const [width, height] = [positive(Number(box[1]), 'logo width'), positive(Number(box[2]), 'logo height')];
-if (height !== ascender) fail(`logo box ${height} is not the path data's ${ascender}`);
+if (height !== ascender - descender) fail(`logo box ${height} is not the path data's ${ascender} above the baseline and ${-descender} below it`);
 
 /** Steps a curve is walked in: close enough that the straight pieces stay well inside TOLERANCE. */
 const STEPS = 24;
@@ -377,7 +418,7 @@ for (const g of glyphs) {
 	const ways = g.at.map((nums, k) => {
 		const runs = trace(readDrawn(g, nums));
 		const at = unsound(runs);
-		if (at) fail(`${g.ch} at S ${weights[k]} is not a sound outline at ${at.map((v) => v.toFixed(1))}: a contour runs the wrong way round or over itself`);
+		if (at) fail(`${g.ch} at S ${g.weights[k]} is not a sound outline at ${at.map((v) => v.toFixed(1))}: a contour runs the wrong way round or over itself`);
 		return runs.map(turn).join();
 	});
 	if (new Set(ways).size !== 1) fail(`${g.ch} has a contour that runs a different way round between weights`);
@@ -390,11 +431,11 @@ for (const g of glyphs) {
 // lies that part of the way between them; and it is a sound letter too.
 const apart = (a, b) => Math.max(reach(a, b), reach(b, a));
 for (const g of glyphs)
-	for (let i = 1; i < weights.length; i++) {
+	for (let i = 1; i < g.weights.length; i++) {
 		const [from, to] = [g.at[i - 1], g.at[i]];
 		const [a, b] = [trace(readDrawn(g, from)), trace(readDrawn(g, to))];
 		const gap = apart(a, b);
-		const span = `${g.ch} between S ${weights[i - 1]} and S ${weights[i]}`;
+		const span = `${g.ch} between S ${g.weights[i - 1]} and S ${g.weights[i]}`;
 		let move = 0;
 		for (let k = 1; k + 1 < from.length; k += 2) move = Math.max(move, Math.hypot(to[k] - from[k], to[k + 1] - from[k + 1]));
 		if (move > gap * 1.5 + TOLERANCE)
@@ -408,6 +449,57 @@ for (const g of glyphs)
 			if (at) fail(`${span}: the outline drawn ${t * 100}% of the way is not a sound letter at ${at.map((v) => v.toFixed(1))}`);
 		}
 	}
+
+// The letters the small cut redraws (SMALL_REDRAWN) are held to the same as the normal cut, at
+// every small size: each master a sound outline whose contours run the way the normal cut's do;
+// the weights between the masters landing on what the brand drew there at that size; and the sizes
+// pairing up point for point, as the weights do. The brand's own weights at that size (40, 56, 72)
+// are the second opinion, as above; a size between two small sizes is a straight line between them.
+const SMALL_NAMES = SMALL_SIZES.map((v) => `opsz ${v}`);
+for (const g of glyphs) {
+	if (!g.small) continue;
+	const normalWays = g.at.map((nums) => trace(readDrawn(g, nums)).map(turn).join()).join('|');
+	g.small.forEach((rows, si) => {
+		const ways = rows.map((nums, k) => {
+			const runs = trace(readDrawn(g, nums));
+			const at = unsound(runs);
+			if (at) fail(`${g.ch} at S ${g.weights[k]}, ${SMALL_NAMES[si]} is not a sound outline at ${at.map((v) => v.toFixed(1))}: a contour runs the wrong way round or over itself`);
+			return runs.map(turn).join();
+		});
+		if (ways.join('|') !== normalWays) fail(`${g.ch} at ${SMALL_NAMES[si]} has a contour that runs the other way round than in the normal cut`);
+		const given = data.glyphs[g.ch].filter((s) => s.opsz === sizes[si] && s.corner === 100 && s.ebar === 4 && !g.weights.includes(s.S)).map((s) => s.S);
+		for (const S of new Set([...BETWEEN.filter((v) => !g.weights.includes(v)), ...given])) {
+			const s = state(g.ch, S, sizes[si]);
+			const plain = state(g.ch, S, NORMAL);
+			if (!s || !plain) fail(`the path data does not draw ${g.ch} at S ${S}, ${SMALL_NAMES[si]}, which the masters are held against`);
+			const shift = (s.advance - plain.advance) / 2;
+			const nums = Array.isArray(s.commands) ? s.commands.flatMap((c) => c.slice(1)).map((v, i) => finite(v, `a number of ${g.ch}`) - (i % 2 ? 0 : shift)) : [];
+			const ours = drawnFrom(rows, g.weights, S).slice(1);
+			if (nums.length !== ours.length) fail(`${g.ch} at S ${S}, ${SMALL_NAMES[si]} does not have the commands of the masters`);
+			const off = Math.max(...nums.map((v, k) => Math.abs(v - ours[k])));
+			if (!(off <= TOLERANCE)) fail(`${g.ch} drawn at S ${S}, ${SMALL_NAMES[si]} between its masters is ${off.toFixed(2)} units from the brand's own`);
+		}
+	});
+	g.weights.forEach((S, k) => {
+		for (let si = 1; si < g.small.length; si++) {
+			const [from, to] = [g.small[si - 1][k], g.small[si][k]];
+			const [a, b] = [trace(readDrawn(g, from)), trace(readDrawn(g, to))];
+			const gap = apart(a, b);
+			const span = `${g.ch} at S ${S} between ${SMALL_NAMES[si - 1]} and ${SMALL_NAMES[si]}`;
+			let move = 0;
+			for (let n = 1; n + 1 < from.length; n += 2) move = Math.max(move, Math.hypot(to[n] - from[n], to[n + 1] - from[n + 1]));
+			if (move > gap * 1.5 + TOLERANCE) fail(`${span}: a point moves ${move.toFixed(1)} units where the outlines are ${gap.toFixed(1)} apart, so the two do not pair up point for point`);
+			for (const t of [0.25, 0.5, 0.75]) {
+				const mid = trace(readDrawn(g, from.map((v, n) => v + (to[n] - v) * t)));
+				const [da, db] = [apart(mid, a), apart(mid, b)];
+				if (da > gap * t * 1.25 + TOLERANCE || db > gap * (1 - t) * 1.25 + TOLERANCE)
+					fail(`${span}: the outline drawn ${t * 100}% of the way lies ${da.toFixed(1)} and ${db.toFixed(1)} units from them, not between them`);
+				const at = unsound(mid);
+				if (at) fail(`${span}: the outline drawn ${t * 100}% of the way is not a sound letter at ${at.map((v) => v.toFixed(1))}`);
+			}
+		}
+	});
+}
 
 let x = 0;
 let worst = 0;
@@ -458,11 +550,15 @@ const body = `// Written by scripts/brand-sync.mjs from bet-lab/betlab-brand at 
 
 /**
  * The betlab wordmark as the brand's font draws it (normal cut): the outline of each letter at the
- * font's weight masters, on a box ${height} units tall — the height of the b. Between two masters
- * every number moves in a straight line, which is how the font itself draws a weight.
+ * font's weight masters, on a box ${ascender} units tall — the height of the b — with the round
+ * e reaching ${-descender} below it. Between two masters every number moves in a straight line,
+ * which is how the font itself draws a weight.
  */
 export const wordmark = {
-	height: ${height},
+	/** The wordmark's box: from the top of the b and l down to the baseline. Sizes and clear space are told by it. */
+	height: ${ascender},
+	/** How far the outlines reach below that box (the round e), in the same units. The logo file is \`height + below\` tall. */
+	below: ${-descender},
 	/** Stroke weight (S) of the brand's logo files. */
 	weight: ${LOGO_WEIGHT},
 	/** The weights the outlines are given at. */
@@ -475,7 +571,11 @@ export const wordmark = {
 	 * outline is drawn from the letter's own origin, left sidebearing included, y downwards.
 	 */
 	glyphs: [
-${glyphs.map((g) => `\t\t// ${g.ch}\n\t\t{\n\t\t\tops: '${g.ops}',\n\t\t\tat: [\n${g.at.map((n) => `\t\t\t\t${row(n)}`).join(',\n')}\n\t\t\t]\n\t\t}`).join(',\n')}
+${glyphs.map((g) => `\t\t// ${g.ch}\n\t\t{\n\t\t\tops: '${g.ops}',${g.weights === weights ? '' : `\n\t\t\t// this letter's own weights (the font draws it at more than the four masters)\n\t\t\tweights: [${g.weights.join(', ')}],`}\n\t\t\tat: [\n${g.at.map((n) => `\t\t\t\t${row(n)}`).join(',\n')}\n\t\t\t]${
+	g.small
+		? `,\n\t\t\t// the outline at each small size (smallCut, in order), at each weight, as \`at\` gives it\n\t\t\tsmall: [\n${g.small.map((rows) => `\t\t\t\t[\n${rows.map((n) => `\t\t\t\t\t${row(n)}`).join(',\n')}\n\t\t\t\t]`).join(',\n')}\n\t\t\t]`
+		: ''
+}\n\t\t}`).join(',\n')}
 	],
 	/**
 	 * The small cut: [wordmark height in px, what every gap between letters gains, in the units of
@@ -488,5 +588,5 @@ ${smallCut.map(([h, g]) => `\t\t[${h}, ${g}]`).join(',\n')}
 `;
 writeFileSync(out, body);
 console.log(
-	`${out}\n  brand ${commit} · masters ${weights.join(' ')} · logo ${width} × ${height} at S ${LOGO_WEIGHT}, traced within ${worst.toFixed(2)} units · small cut ${JSON.stringify(smallCut)}`
+	`${out}\n  brand ${commit} · masters ${weights.join(' ')} · logo ${width} × ${height} (box ${ascender} + ${-descender} below) at S ${LOGO_WEIGHT}, traced within ${worst.toFixed(2)} units · small cut ${JSON.stringify(smallCut)}`
 );
