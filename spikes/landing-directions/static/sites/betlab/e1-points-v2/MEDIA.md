@@ -35,13 +35,14 @@
 
 | 파일 | 종류 | 만든 법 | 가공 | 만든 날 |
 |---|---|---|---|---|
-| `door-<주제>.webp` (다섯 장 + 다른 판 여섯) | 장면 캡처 4:5 | 문 구도(480×600, 배율 1.25) | 600×750 WebP | 2026-12-10 · 2026-12-11 · 2026-12-12 |
-| `wide-<주제>.webp` (다섯 장 + 다른 판 여섯) | 장면 캡처 20:11 | 넓은 구도(1440×792, 배율 4/3) | 1920×1056 WebP | 2026-12-10 · 2026-12-11 · 2026-12-12 |
-| `tall-<주제>.webp` (다섯 장 + 다른 판 여섯) | 장면 캡처 세로 | 휴대폰 구도(390×743, 배율 2) | 780×1486 WebP | 2026-12-10 · 2026-12-11 · 2026-12-12 |
-| `head-wide-probabilistic-{forecast,act,branch,centred,across,block}.webp`, `head-tall-probabilistic-{forecast,act,branch,centred,across,block}.webp` | 장면 캡처 20:11 · 세로 | 주제 쪽 머리 구도(넓은 1440×792 · 휴대폰 390×743) | 1920×1056 · 780×1486 WebP | 2026-12-11 · 2026-12-12 |
+| `door-<주제>.webp` (다섯 장) | 장면 캡처 4:5 | 문 구도(480×600, 배율 1.25) | 600×750 WebP | 2026-12-10 · 2026-12-11 · 2026-12-12 |
+| `wide-<주제>.webp` (다섯 장) | 장면 캡처 20:11 | 넓은 구도(1440×792, 배율 4/3) | 1920×1056 WebP | 2026-12-10 · 2026-12-11 · 2026-12-12 |
+| `tall-<주제>.webp` (다섯 장) | 장면 캡처 세로 | 휴대폰 구도(390×743, 배율 2) | 780×1486 WebP | 2026-12-10 · 2026-12-11 · 2026-12-12 |
+| `head-wide-probabilistic.webp`, `head-tall-probabilistic.webp` | 장면 캡처 20:11 · 세로 | 주제 쪽 머리 구도(넓은 1440×792 · 휴대폰 390×743) | 1920×1056 · 780×1486 WebP | 2026-12-12 |
 
-`<주제>` = `probabilistic` · `ai` · `exergy` · `renewable` · `environment`. 다른 판(주소의 `?prob=`로 고르는 것)은 뒤에 이름이 붙는다 —
-`probabilistic-forecast`, `probabilistic-act`, `probabilistic-branch`(4회차에 지음), `probabilistic-centred`, `probabilistic-across`, `probabilistic-block`(5회차에 지음, 2026-12-12). 2026-12-11에 `ai`·`renewable`·`probabilistic`·`environment`를 다시 찍었다.
+`<주제>` = `probabilistic` · `ai` · `exergy` · `renewable` · `environment`. 2026-12-11에 `ai`·`renewable`·`probabilistic`·`environment`를 다시 찍었다.
+확률 장면의 그림 다섯(`door-` · `wide-` · `tall-` · `head-wide-` · `head-tall-probabilistic.webp`)은 지붕 위로 퍼지는 예측을 2026-12-12에 찍은 것이다 —
+그때 함께 찍은 다른 판의 그림과 그 전의 판(분포가 쌓이는 그림)은 2026-12-13에 판을 하나로 정하면서 걷었다.
 
 ## People 쪽의 구성원 사진 (Nano Banana 3 · 4:5)
 

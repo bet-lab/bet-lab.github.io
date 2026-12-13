@@ -1,11 +1,10 @@
 // The five places of the site, one for each research area: which plate each stands on, how the
 // camera looks at it, and which dots work there.
 import type { TopicId } from '#lib/site/topics.js';
-import { readingOf } from '../readings.svelte.js';
 import { EYE, mulberry32, type Cloud, type Win } from './cloud.js';
 import type { FlowData } from './gl.js';
 import { facade, facadeTall, hall, plaza, type Lattice } from './windows.js';
-import { chartLeft, DECIDE, GATHER, ground, heat, none, outlook, piles, signals, SPREAD_CYCLE, SPREAD_STILL, WAVE, wire, type ChartSpec, type Look, type Net, type Outlook, type PileSpec } from './work.js';
+import { chartLeft, ground, heat, none, outlook, signals, SPREAD_CYCLE, SPREAD_STILL, WAVE, wire, type ChartSpec, type Look, type Net } from './work.js';
 
 /** wide: the stage and the opening of an area's page on a wide window · phone: the same on a
  *  phone · door: the small view of a place (the row of doors, the tiles) */
@@ -70,59 +69,14 @@ export type Place = {
 	/** the stage's chart, where it has one that must keep clear of the place's words: its left edge on the plate
 	 *  (work.ts chartLeft), and the v of its foot */
 	clear?: { left: (v0: number, v1: number) => number; base: number };
-	/** a place that can be seen in more than one way: the address names one (`?key=way`), the first is
-	 *  shown without one (readings.svelte.ts names them); what each of the other ways changes */
-	readings?: { each: Record<string, Partial<Place>> };
 };
 
 const still: Pose = { cam: [0, 0, 0], shift: [0, 0], focus: 5.7, aperture: 0.018 };
 
-/** where the piles of the first place stand: the water line under the facade, how many columns across
- *  it, and how much nearer than the facade (a share of its distance) */
-const pileSpec = (tall: boolean): PileSpec => (tall ? { waterV: 0.574, cols: 160, near: 0.42 } : { waterV: 0.676, cols: 240, near: 0.38 });
-
-/** where the chart of the outlook stands over the roof: on the wide plate it runs from over the roof's left
- *  end out into the sky past its right end; on the portrait plate across the sky over the whole roof */
-const chartSpec = (tall: boolean): ChartSpec =>
-	tall ? { u0: 0.08, un: 0.42, u1: 0.9, base: 0.235, top: -0.02, near: 0.92, futures: 22, runner: 0.7 } : { u0: 0.365, un: 0.54, u1: 0.83, base: 0.16, top: -0.17, near: 0.92, futures: 36, runner: 1 };
-
-/** the other ways of the first place: the outlook over the roof, each with its own clock and views */
-const chartWide = chartSpec(false);
-/** the chart must stay whole on the wide plate: on a view narrower than about 3:2 the picture draws back
- *  about the chart's upper left corner, away from the words (they stand left of it and under it) */
-const keep: [number, number, number] = [chartWide.u0, chartWide.u1, chartWide.top];
-
-const outlookWay = (way: Outlook, moment: number, cycle: number): Partial<Place> => ({
-	cycle,
-	fill: moment,
-	moment,
-	dim: [0, 0, 0],
-	work: {
-		wide: { cam: [0, 0, 0], shift: [0.08, 0.325], focus: 5.3, aperture: 0.006, keep },
-		phone: { cam: [0, 0, 0.3], shift: [0, 0.03], focus: 4.9, aperture: 0.008 },
-		door: { cam: [0, 0, 0], shift: [-0.2, 0.34], focus: 5.3, aperture: 0.006, zoom: 0.8 }
-	},
-	// the area page's words stand wider on a wide head and at the top of a phone's: the chart moves right of
-	// them, and under them
-	head: {
-		wide: { cam: [0, 0, 0], shift: [0.143, 0.325], focus: 5.3, aperture: 0.006, keep },
-		phone: { cam: [0, 0, 0.3], shift: [0, 0.42], focus: 4.9, aperture: 0.008 }
-	},
-	build: (cloud, _kind, w, look) => outlook(cloud, w.wins, 23, chartSpec(cloud.aspect < 1), look, way)
-});
-
-/** A layout of the chart and the building for the spread outlook: where the chart stands on each plate (on the
- *  stage and its doors, and at the head of the area's page, which has a drawing of its own) and the views */
-type Layout = {
-	chart: { wide: ChartSpec; tall: ChartSpec; headWide: ChartSpec; headTall: ChartSpec };
-	work: Record<Kind, Pose>;
-	head: Record<'wide' | 'phone', Pose>;
-};
-/** a chart's time from u0 through now (a share of the way: two fifths unless told) to u1, its values from base
- *  up to top */
-const span = (u0: number, u1: number, base: number, top: number, tall: boolean, now = 0.4): ChartSpec => ({
+/** a chart's time from u0 through now (halfway along) to u1, its values from base up to top */
+const span = (u0: number, u1: number, base: number, top: number, tall: boolean): ChartSpec => ({
 	u0,
-	un: u0 + (u1 - u0) * now,
+	un: u0 + (u1 - u0) * 0.5,
 	u1,
 	base,
 	top,
@@ -130,83 +84,19 @@ const span = (u0: number, u1: number, base: number, top: number, tall: boolean, 
 	futures: tall ? 22 : 36,
 	runner: tall ? 0.7 : 1
 });
-const keepOf = (c: ChartSpec): [number, number, number] => [c.u0, c.u1, c.top];
-
-/** Three ways to set the spread outlook and the building together (the drawing is the same in each):
- *  centred — the building stands where it stood; the chart takes its axis, over the middle of its roof.
- *  across — the chart reads from left to right: its past starts where the words are (over them on the stage,
- *    beside them at the head of the area's page), now stands at the middle of its way, and the futures spread
- *    over the building, which stands under them.
- *  block — the view comes down: the building stands low with the sky open over it, and the chart stands on its
- *    roof as wide as it, one block (on the middle of the stage). */
-const LAYOUTS: Record<'centred' | 'across' | 'block', Layout> = {
-	centred: {
-		chart: {
-			wide: span(0.3388, 0.6601, 0.2497, -0.1227, false),
-			tall: span(0.1691, 0.8309, 0.3151, 0.074, true),
-			headWide: span(0.3586, 0.6404, 0.2368, -0.088, false),
-			headTall: span(0.1691, 0.8309, 0.3151, 0.074, true)
-		},
-		work: {
-			wide: { cam: [0, 0, 0], shift: [0.0812, 0.325], focus: 5.3, aperture: 0.006 },
-			phone: { cam: [0, 0, 0.3], shift: [0, 0.03], focus: 4.9, aperture: 0.008 },
-			door: { cam: [0, 0, 0], shift: [0.0009, 0.3647], focus: 5.3, aperture: 0.006, zoom: 0.63 }
-		},
-		head: {
-			wide: { cam: [0, 0, 0], shift: [0.1452, 0.462], focus: 5.3, aperture: 0.006, zoom: 1.13 },
-			phone: { cam: [0, 0, 0.3], shift: [0, 0.42], focus: 4.9, aperture: 0.008 }
-		}
-	},
-	across: {
-		chart: {
-			wide: span(0.0336, 0.7316, 0.2436, -0.0479, false, 0.5),
-			tall: span(0.0834, 0.9166, 0.3079, 0.0926, true, 0.5),
-			headWide: span(0.3363, 0.7523, 0.2353, -0.0768, false, 0.5),
-			headTall: span(0.0834, 0.9166, 0.3079, 0.0926, true, 0.5)
-		},
-		work: {
-			wide: { cam: [0, 0, 0], shift: [0.2086, 0.194], focus: 5.3, aperture: 0.006, zoom: 1.11 },
-			phone: { cam: [0, 0, 0.3], shift: [0, -0.048], focus: 4.9, aperture: 0.008 },
-			door: { cam: [0, 0, 0], shift: [-0.058, 0.4212], focus: 5.3, aperture: 0.006, zoom: 0.55 }
-		},
-		head: {
-			wide: { cam: [0, 0, 0], shift: [0.1892, 0.4488], focus: 5.3, aperture: 0.006, zoom: 1.2 },
-			phone: { cam: [0, 0, 0.3], shift: [0, 0.42], focus: 4.9, aperture: 0.008 }
-		}
-	},
-	block: {
-		chart: {
-			wide: span(0.2937, 0.7059, 0.2877, -0.2179, false),
-			tall: span(0.0881, 0.9143, 0.3386, 0.0156, true),
-			headWide: span(0.2942, 0.7059, 0.2798, -0.1883, false),
-			headTall: span(0.0881, 0.9143, 0.3386, 0.0156, true)
-		},
-		work: {
-			wide: { cam: [0, 0, 0], shift: [0.0009, 0.4508], focus: 5.3, aperture: 0.006 },
-			phone: { cam: [0, 0, 0.3], shift: [0, 0.1395], focus: 4.9, aperture: 0.008 },
-			door: { cam: [0, 0, 0], shift: [0.0009, 0.4212], focus: 5.3, aperture: 0.006, zoom: 0.55 }
-		},
-		head: {
-			wide: { cam: [0, 0, 0], shift: [0.1892, 0.5167], focus: 5.3, aperture: 0.006, zoom: 1.2 },
-			phone: { cam: [0, 0, 0.3], shift: [0, 0.516], focus: 4.9, aperture: 0.008 }
-		}
-	}
+/** Where the outlook over the first place's roof stands, on each plate: on the stage and its doors, and at the head
+ *  of the area's page, which has a drawing of its own. It reads from left to right: its past starts where the words
+ *  are (over them on the stage, beside them at the head of the area's page), now stands halfway, and the futures
+ *  spread over the building, which stands under them. */
+const CHART = {
+	wide: span(0.0336, 0.7316, 0.2436, -0.0479, false),
+	tall: span(0.0834, 0.9166, 0.3079, 0.0926, true),
+	headWide: span(0.3363, 0.7523, 0.2353, -0.0768, false),
+	headTall: span(0.0834, 0.9166, 0.3079, 0.0926, true)
 };
-
-const spreadWay = (l: Layout): Partial<Place> => ({
-	cycle: SPREAD_CYCLE,
-	fill: SPREAD_STILL,
-	moment: SPREAD_STILL,
-	dim: [0, 0, 0],
-	work: { ...l.work, wide: { ...l.work.wide, keep: keepOf(l.chart.wide) } },
-	head: { ...l.head, wide: { ...l.head.wide, keep: keepOf(l.chart.headWide) } },
-	clear: { left: chartLeft(l.chart.wide), base: l.chart.wide.base },
-	build: (cloud, _kind, w, look, head) => {
-		const tall = cloud.aspect < 1;
-		const c = head ? (tall ? l.chart.headTall : l.chart.headWide) : tall ? l.chart.tall : l.chart.wide;
-		return outlook(cloud, w.wins, 23, c, look, 'spread');
-	}
-});
+/** the chart must stay whole on the wide plate: on a view narrower than its pose was made for, the picture draws
+ *  back about the chart's upper left corner, away from the words (they stand left of it and under it) */
+const keepOf = (c: ChartSpec): [number, number, number] => [c.u0, c.u1, c.top];
 
 const lattice = (l: Lattice, seed: number): Win[] => {
 	const rand = mulberry32(seed);
@@ -226,30 +116,28 @@ export const places: Place[] = [
 		plate: { file: 's1', aspect: 16 / 9, horizon: 0.645, rows: 540 },
 		tall: { file: 's1p', aspect: 9 / 16, horizon: 0.552, rows: 960 },
 		mode: 1,
-		cycle: GATHER + 11,
-		fill: GATHER + 3.4,
-		moment: GATHER + 3.4,
-		dim: [0.82, 0, 0],
-		zone: (_u, v, tall) => (v > (tall ? 0.578 : 0.682) ? 1 : 0),
+		cycle: SPREAD_CYCLE,
+		fill: SPREAD_STILL,
+		moment: SPREAD_STILL,
+		dim: [0, 0, 0],
 		arrive: still,
-		// the eye comes forward over the water and the piles are in focus; the facade behind softens
 		work: {
-			wide: { cam: [0, 0, 0.9], shift: [0.145, -0.05], focus: 2.4, aperture: 0.008 },
-			phone: { cam: [0, 0, 0.55], shift: [0, -0.02], focus: 4.5, aperture: 0.01 },
-			door: { cam: [0, 0, 0.25], shift: [0, -0.01], focus: 3.0, aperture: 0.008, zoom: 1.3 }
+			wide: { cam: [0, 0, 0], shift: [0.2086, 0.194], focus: 5.3, aperture: 0.006, zoom: 1.11, keep: keepOf(CHART.wide) },
+			phone: { cam: [0, 0, 0.3], shift: [0, -0.048], focus: 4.9, aperture: 0.008 },
+			door: { cam: [0, 0, 0], shift: [-0.058, 0.4212], focus: 5.3, aperture: 0.006, zoom: 0.55 }
+		},
+		// the area page's words stand wider on a wide head and at the top of a phone's: the chart stands right of
+		// them, and under them
+		head: {
+			wide: { cam: [0, 0, 0], shift: [0.1892, 0.4488], focus: 5.3, aperture: 0.006, zoom: 1.2, keep: keepOf(CHART.headWide) },
+			phone: { cam: [0, 0, 0.3], shift: [0, 0.42], focus: 4.9, aperture: 0.008 }
 		},
 		band: [0.56, 0.36],
 		windows: (tall) => ({ wins: lattice(tall ? facadeTall : facade, 11) }),
-		build: (cloud, _kind, w, look) => piles(cloud, w.wins, 21, pileSpec(cloud.aspect < 1), look),
-		readings: {
-			each: {
-				forecast: outlookWay('forecast', DECIDE - 0.2, 19.5),
-				act: outlookWay('act', DECIDE + 3.2, 20.5),
-				branch: outlookWay('branch', DECIDE + 2.2, 19.5),
-				centred: spreadWay(LAYOUTS.centred),
-				across: spreadWay(LAYOUTS.across),
-				block: spreadWay(LAYOUTS.block)
-			}
+		clear: { left: chartLeft(CHART.wide), base: CHART.wide.base },
+		build: (cloud, _kind, w, look, head) => {
+			const tall = cloud.aspect < 1;
+			return outlook(cloud, w.wins, 23, head ? (tall ? CHART.headTall : CHART.headWide) : tall ? CHART.tall : CHART.wide, look);
 		}
 	},
 	{
@@ -342,14 +230,4 @@ export const places: Place[] = [
 	}
 ];
 
-const read = new Map<string, Place>();
-export const placeOf = (id: TopicId): Place => {
-	const p = places.find((q) => q.id === id)!;
-	// the drawing reads the address itself: it may start before the site has read the query
-	const v = readingOf(id, typeof location === 'undefined' ? '' : location.search);
-	if (!v || !p.readings) return p;
-	const key = `${id}:${v}`;
-	let made = read.get(key);
-	if (!made) read.set(key, (made = { ...p, ...p.readings.each[v] }));
-	return made;
-};
+export const placeOf = (id: TopicId): Place => places.find((q) => q.id === id)!;

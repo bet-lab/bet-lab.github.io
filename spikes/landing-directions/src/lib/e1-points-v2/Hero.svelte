@@ -4,8 +4,8 @@
 	// the dots are ready, and stays where they cannot be drawn or motion is not wanted.
 	import type { Attachment } from 'svelte/attachments';
 	import type { Topic } from '#lib/site/topics.js';
-	import { cropOf, getSite, media, still, WIDE } from './context.js';
-	import { sceneOf } from './copy.js';
+	import { getSite, media, spanOf, still, WIDE } from './context.js';
+	import { say } from './copy.js';
 	import { Points, watchRatio } from './engine/engine.js';
 	import { GRAIN } from './engine/grain.js';
 	import { placeOf, type Pose } from './engine/places.js';
@@ -14,10 +14,8 @@
 
 	const site = getSite();
 	const lang = $derived(site.lang);
-	// how the wide still is cropped (the CSS below does it for the box's size)
-	const crop = $derived(cropOf(topic.id, true));
-	const at = $derived(crop && 'at' in crop ? crop.at : undefined);
-	const span = $derived(crop && 'span' in crop ? crop.span : undefined);
+	// where the wide still's chart lies, if it holds one: the CSS below crops it for the box's size
+	const span = $derived(spanOf(topic.id, true));
 
 	const scene: Attachment<HTMLElement> = (hero) => {
 		const less = matchMedia('(prefers-reduced-motion: reduce)');
@@ -160,7 +158,7 @@
 <section class="hero" data-e1v2-under data-e1v2-hero {@attach scene}>
 	<picture class="poster">
 		<source media="(max-width: 700px)" srcset={still(topic.id, 'tall', true)} />
-		<img src={still(topic.id, 'wide', true)} alt={sceneOf(topic.id, lang)} class:span={!!span} style:--at={at === undefined ? undefined : `${at}%`} style:--from={span?.[0]} style:--to={span?.[1]} style:--wide={WIDE} fetchpriority="high" decoding="async" />
+		<img src={still(topic.id, 'wide', true)} alt={say.scenes[topic.id][lang]} class:span={!!span} style:--from={span?.[0]} style:--to={span?.[1]} style:--wide={WIDE} fetchpriority="high" decoding="async" />
 	</picture>
 	<canvas aria-hidden="true"></canvas>
 	<div class="words {topic.id}">
@@ -193,18 +191,12 @@
 	.poster img {
 		object-fit: cover;
 	}
-	/* a wide still is cropped where its way says (readings.svelte.ts `crop`; the middle unless told). The width test
-	   is the exact opposite of the <picture> source's, so only the wide still moves (a phone has its tall still), and
-	   the box's own size decides, as on the landing's stand (context.ts `stillCrop`, the same sums): `at` holds in a
-	   landscape box; a chart's `span` is kept whole where the box allows, else its far end, in a box of any shape —
-	   the still drawn as cover draws it (as wide as the box, or as tall, whichever is more), moved from its middle
-	   only as far as that needs */
+	/* a wide still that holds a chart is cropped to keep it (context.ts `spanOf`; any other keeps its middle). The
+	   width test is the exact opposite of the <picture> source's, so only the wide still moves (a phone has its tall
+	   still), and the box's own size decides, as on the landing's stand (context.ts `stillCrop`, the same sums): the
+	   chart is kept whole where the box allows, else its far end, in a box of any shape — the still drawn as cover
+	   draws it (as wide as the box, or as tall, whichever is more), moved from its middle only as far as that needs */
 	@media not all and (max-width: 700px) {
-		@container (min-aspect-ratio: 1/1) {
-			.poster img {
-				object-position: var(--at, 50%) 50%;
-			}
-		}
 		/* without container units (Safari before 16) the chart's far end is still kept: at that share the still's
 		   point at the far end of the chart never passes the box's right edge */
 		.poster img.span {

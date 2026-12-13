@@ -15,13 +15,12 @@
 	import { t } from '#lib/site/copy.js';
 	import { topics } from '#lib/site/topics.js';
 	import { getSite, media, still, stillCrop, stillRect, stillSlack } from './context.js';
-	import { sceneOf, say } from './copy.js';
+	import { say } from './copy.js';
 	import Doors from './Doors.svelte';
 	import { DRAWN, frameOf, IDLE, Points, watchRatio, type View } from './engine/engine.js';
 	import type { Rect } from './engine/gl.js';
 	import { GRAIN } from './engine/grain.js';
 	import { placeOf, type Kind, type Pose } from './engine/places.js';
-	import { keep as ways } from './readings.svelte.js';
 
 	let { children }: { children?: Snippet } = $props();
 
@@ -287,8 +286,7 @@
 		 *  one), how far the view then comes down, so that the chart passes under the words — no further than its
 		 *  foot stays in. `recede`, `far`: where neither is enough (a window too low for the chart), how much further
 		 *  the picture draws back (below). `from`: where in its stretch the words come in — once the chart, on its
-		 *  way into place, keeps clear of them by half as much as it will in place, wherever they are in their rise
-		 *  (in `block` the view comes down through their lines). */
+		 *  way into place, keeps clear of them by half as much as it will in place, wherever they are in their rise. */
 		const clearOf = (o: DOMRect) => {
 			const def = placeOf(ids[0]), chart = def.clear, pose = def.work.wide;
 			if (!chart || kind !== 'wide') return { recede: 1, far: false, nudge: 0, drop: 0, from: WORDS[0] };
@@ -546,7 +544,8 @@
 				const door = v.kind === 'door' && (i < N - 1 || eq > 0.5);
 				const src = still(ids[i], door ? 'door' : small ? 'tall' : 'wide');
 				if (el.getAttribute('src') !== src) el.src = src;
-				// a wide still is cropped where its way says (else about its middle), and comes down as its view does;
+				// a wide still that holds a chart is cropped to keep it (context.ts `stillCrop`; any other about its
+				// middle), and comes down as its view does;
 				// where the first place's view goes further than its crop can follow (clearOf `far`), the still draws
 				// back about the same corner as the dots and moves with them — drawn uncut (the stage hides what falls
 				// outside), so that a part the crop would leave out, above a low window, comes in with it
@@ -614,7 +613,7 @@
 				<!-- its size is known before it loads, so the page has its final shape from the start -->
 				<img
 					src={still(topic.id, phone ? 'tall' : 'wide')}
-					alt={sceneOf(topic.id, lang)}
+					alt={say.scenes[topic.id][lang]}
 					width={phone ? 780 : 1920}
 					height={phone ? 1486 : 1056}
 					loading="lazy"
@@ -630,8 +629,8 @@
 	<div data-e1v2-rest>{@render children?.()}</div>
 	{@render list()}
 {:else}
-	<!-- a new reading of a place (the address) builds the stage anew: its dots, views and stills together -->
-	{#key `${phone} ${ways()}`}
+	<!-- a window that crosses between wide and phone builds the stage anew: its dots, views and stills together -->
+	{#key phone}
 		<div class="track" class:e1v2-ends={!phone} class:phone style:--len={LEN} style:--tail={TAIL} {@attach run}>
 			<div class="pin">
 				<picture>
@@ -660,7 +659,7 @@
 						<li>
 							<a href={site.to(`research/${topic.slug}/`)}>
 								<span class="pic" data-e1v2-pic>
-									<img src={still(topic.id, 'door')} alt={sceneOf(topic.id, lang)} width="600" height="750" loading="lazy" decoding="async" />
+									<img src={still(topic.id, 'door')} alt={say.scenes[topic.id][lang]} width="600" height="750" loading="lazy" decoding="async" />
 								</span>
 								<span class="txt">
 									<strong lang="en">{topic.name}</strong>
