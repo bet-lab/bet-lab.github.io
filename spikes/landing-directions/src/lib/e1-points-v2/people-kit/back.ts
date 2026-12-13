@@ -4,7 +4,9 @@
 // keeps how far it was scrolled and whose profile it went to, and that member's card picture takes the
 // name of the picture on the profile, so the one frame carries over from the card to the head of the
 // profile (the site's frame runs the transition; with reduced motion or without view transitions the
-// page just changes). A card opened in another tab is no leaving: this list stays as it is. Coming
+// page just changes). A picture still waiting or coming in, the card's or, coming back, the profile's, is not carried
+// over (the frames' own style takes its name for that change): the page comes as it does by any other way, its picture
+// with the page. A card opened in another tab is no leaving: this list stays as it is. Coming
 // back — by a link or the browser's history — the list stands where it was, the picture of the member
 // come back from takes the name again (the profile's picture goes back into the card), and the focus
 // is on that member's link: by a link it is brought in sight under the site's head; by the history the
@@ -22,7 +24,8 @@ export const picName = (prefix: string, slug: string) => `${prefix}-${slug}`;
 /** The picture of a member's card in a list (`[data-member]` holds `[data-pic]`). */
 const picOf = (list: HTMLElement, slug: string) => list.querySelector<HTMLElement>(`[data-member="${CSS.escape(slug)}"] [data-pic]`);
 
-/** Only one card at a time carries the name its member's profile picture has. */
+/** Only one card at a time carries the name its member's profile picture has. Whether it is carried is read when the
+ *  browser takes the page: a picture still waiting to come in, or coming in, is not (the frames' own style). */
 const name = (list: HTMLElement, prefix: string, slug: string | null) => {
 	for (const el of list.querySelectorAll<HTMLElement>('[data-pic]')) el.style.viewTransitionName = '';
 	const pic = slug ? picOf(list, slug) : null;
