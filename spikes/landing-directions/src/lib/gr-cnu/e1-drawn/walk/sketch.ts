@@ -8,7 +8,7 @@
 
 export type Stroke = { d: string; dash?: boolean };
 export type Paper = { x: number; y: number; w: number; h: number; rot: number };
-export type Sheet = { paper?: Paper; strokes: Stroke[]; /** a region of warm ground, filled faintly */ warm?: string };
+export type Sheet = { paper?: Paper; strokes: Stroke[] };
 
 const f = (n: number) => Math.round(n * 10) / 10;
 
@@ -172,27 +172,3 @@ export const FIELDS: Sheet[] = [
 		]
 	}
 ];
-
-// The ground's heat under the lane, which no photograph shows. `GROUND` is laid on the lane's sheet:
-// the paving cut through in section, the soil hatched under it, and the warm, even ground the three
-// loops go down into, drawn as a faint warm band with its lines of equal warmth. `GLOW` is laid on
-// the lane after the work: the three covers, where that warmth comes up, and the buried pipe it runs
-// along to the heat pump behind the slatted wall.
-export const GROUND: { warm: string; strokes: Stroke[] } = {
-	warm: 'M420 676 Q570 664 740 674 L760 790 L400 790 Z',
-	strokes: [
-		{ d: `M436 664 L470 661 L512 665 L560 662 L612 666 L664 662 L720 665 ${Array.from({ length: 12 }, (_, k) => line(446 + k * 23, 670, 438 + k * 23, 682)).join(' ')}` },
-		{ d: `${wave(452, 708, 250, -2, 7, 4)} ${wave(452, 732, 250, -2, 7, 4)} ${wave(452, 754, 250, -2, 7, 4)}`, dash: true }
-	]
-};
-
-export type Glow = { cx: number; cy: number; rx: number; ry: number };
-export const GLOW: { covers: Glow[]; pipe: string; pump: { x: number; y: number; w: number; h: number } } = {
-	covers: [
-		{ cx: 551, cy: 600, rx: 34, ry: 7 },
-		{ cx: 541, cy: 621, rx: 36, ry: 8 },
-		{ cx: 529, cy: 647, rx: 40, ry: 9 }
-	],
-	pipe: 'M551 600 Q545 620 529 647 Q452 640 372 562',
-	pump: { x: 342, y: 306, w: 29, h: 252 }
-};

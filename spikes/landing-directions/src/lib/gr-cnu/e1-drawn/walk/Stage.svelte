@@ -15,12 +15,11 @@
 	// On a screen held upright the picture is a box under the header and the words stand on the
 	// ground beneath it, so the two never cover each other.
 	import Lines from './Lines.svelte';
-	import Glow from './Glow.svelte';
 	import Sheet from './Sheet.svelte';
 	import { AFTER, OPENING, REVEAL, SCENES, SITE, type Ink, type Lines as LineSet, type Spot } from './copy.js';
 	import { TALL, WIDE, media, type Rect } from './media.js';
 	import { reel } from './reel.js';
-	import { FIELDS, GROUND, PLAN } from './sketch.js';
+	import { FIELDS, PLAN } from './sketch.js';
 	import { FIX_AT, REEL, SEGS, clamp, fixed, holdTime, moment, said, smooth } from './timeline.js';
 	import { back, calm, onframe, view } from './view.svelte.js';
 
@@ -42,18 +41,6 @@
 	let dawn = $state<Sheet>();
 	let dusk = $state<Sheet>();
 	let sheets = $state<Sheet[]>([]);
-	let glow = $state<Glow>();
-	/** Which way the ground's heat under the lane is shown: a — on the sheet, b — in the lane after, c — both. */
-	let geo = $state('');
-	$effect(() => {
-		geo = new URLSearchParams(location.search).get('geo') ?? '';
-	});
-	const LANE = 4;
-	const fields = $derived(
-		FIELDS.map((f, k) =>
-			k === LANE && /[ac]/.test(geo) ? { ...f, warm: GROUND.warm, strokes: [...f.strokes, ...GROUND.strokes] } : f
-		)
-	);
 
 	const cut = $derived(upright ? TALL : WIDE);
 
@@ -171,16 +158,6 @@
 					sheet.set(v.rect, width, on, smooth(0.06, 0.55, m.t));
 				} else sheet.set(v ? v.rect : { x: 0, y: 0, w: 1, h: 1 }, width, 0, 0);
 			}
-			// the ground's heat in the lane after the work: as the paper lifts, while the lane stands, and
-			// gone as the camera rises
-			if (glow) {
-				const at = FIX_AT[LANE];
-				let g = 0;
-				if (m.seg === at) g = smooth(0.8, 1, m.t);
-				else if (m.seg === at + 1) g = 1;
-				else if (m.seg === at + 2) g = 1 - smooth(0, 0.18, m.t);
-				glow.set(v ? v.rect : { x: 0, y: 0, w: 1, h: 1 }, width, v ? g : 0);
-			}
 		};
 
 		const show = (p: number) => {
@@ -288,12 +265,9 @@
 			</div>
 			<Sheet sheet={PLAN} bind:this={dawn} />
 			<Sheet sheet={PLAN} ink="chalk" bind:this={dusk} />
-			{#each fields as f, k (k)}
+			{#each FIELDS as f, k (k)}
 				<Sheet sheet={f} bind:this={sheets[k]} />
 			{/each}
-			{#if /[bc]/.test(geo)}
-				<Glow bind:this={glow} />
-			{/if}
 			{#each SAYS as s, k (k)}
 				{#if s.spot !== 'paper'}
 					<div class="scrim {s.spot} {s.ink}" class:whole={k === NOW} style:--o="var(--s{k}, {k === 0 ? 1 : 0})"></div>
