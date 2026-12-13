@@ -123,9 +123,11 @@ const sizes = [...new Set(small.map((s) => positive(s.opsz, 'opsz')))].sort((a, 
 // size, and the weights between them are held against the masters further down (BETWEEN and the
 // weights the data gives).
 const smallWeights = [...new Set(small.map((s) => positive(s.S, 'S')))].sort((a, b) => a - b);
-const weights = MASTERS.filter((S) => smallWeights.some((v) => Math.abs(v - S) < 1e-3));
+const weights = MASTERS.filter((S) => smallWeights.includes(S));
 if (!sizes.length || smallWeights.length < 2) fail('the path data has no small-cut states to take the masters from');
-const same = (a, b) => a.length === b.length && a.every((v, i) => Math.abs(v - b[i]) < 1e-3);
+// Exactly, not near: a state is found by its weight and size with ===, so 40.0005 for 40 would pass a
+// near check here and then be a state nothing below ever looks up.
+const same = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
 if (!same(weights, MASTERS)) fail(`the weight masters ${MASTERS} are not all in the path data: it has ${smallWeights}`);
 if (smallWeights.some((S) => S < MASTERS[0] || S > MASTERS.at(-1))) fail(`the path data has small-cut weights outside the masters ${MASTERS}: ${smallWeights}`);
 if (!same(sizes, SMALL_SIZES)) fail(`the small-cut sizes in the path data are ${sizes}, not ${SMALL_SIZES}`);
@@ -754,7 +756,7 @@ export const wordmark = {
 	 * outline is drawn from the letter's own origin, left sidebearing included, y downwards.
 	 */
 	glyphs: [
-${glyphs.map((g) => `\t\t// ${g.ch}\n\t\t{\n\t\t\tops: '${g.ops}',${g.weights === weights ? '' : `\n\t\t\t// this letter's own weights (the font draws it at more than the four masters)\n\t\t\tweights: [${g.weights.join(', ')}],`}\n\t\t\tat: [\n${g.at.map((n) => `\t\t\t\t${row(n)}`).join(',\n')}\n\t\t\t]${
+${glyphs.map((g) => `\t\t// ${g.ch}\n\t\t{\n\t\t\tops: '${g.ops}',${REACHES_BELOW.includes(g.ch) && descender < 0 ? `\n\t\t\t// it reaches under the box, by \`below\` (the page opens the clip under it, and under no other letter)\n\t\t\tunder: true,` : ''}${g.weights === weights ? '' : `\n\t\t\t// this letter's own weights (the font draws it at more than the four masters)\n\t\t\tweights: [${g.weights.join(', ')}],`}\n\t\t\tat: [\n${g.at.map((n) => `\t\t\t\t${row(n)}`).join(',\n')}\n\t\t\t]${
 	g.small
 		? `,\n\t\t\t// the outline at each small size (smallCut, in order), at each weight, as \`at\` gives it\n\t\t\tsmall: [\n${g.small.map((rows) => `\t\t\t\t[\n${rows.map((n) => `\t\t\t\t\t${row(n)}`).join(',\n')}\n\t\t\t\t]`).join(',\n')}\n\t\t\t]`
 		: ''

@@ -37,6 +37,8 @@ export const wordmark = {
 		// e
 		{
 			ops: 'MLCCCCCCCLCCCCZMCCLZ',
+			// it reaches under the box, by `below` (the page opens the clip under it, and under no other letter)
+			under: true,
 			// this letter's own weights (the font draws it at more than the four masters)
 			weights: [32, 40, 48, 56, 64, 72, 80],
 			at: [

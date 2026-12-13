@@ -54,8 +54,8 @@
 	const takes: Record<string, number> = { M: 2, L: 2, C: 6, Z: 0 };
 
 	type Rows = readonly (readonly number[])[];
-	/** A letter of wordmark.ts: its own weights where it has more than the masters, and its small-cut outlines where the cut redraws it. */
-	type Glyph = { ops: string; at: Rows; weights?: readonly number[]; small?: readonly Rows[] };
+	/** A letter of wordmark.ts: whether it reaches under the box, its own weights where it has more than the masters, and its small-cut outlines where the cut redraws it. */
+	type Glyph = { ops: string; under?: boolean; at: Rows; weights?: readonly number[]; small?: readonly Rows[] };
 
 	/** The letters at this weight, each with the place it starts at, its advance and whether it reaches under the box, and the width of the word. */
 	const drawn = $derived.by(() => {
@@ -80,17 +80,13 @@
 			const n = (k: number) => +(master(top - 1, k) + (master(top, k) - master(top - 1, k)) * t).toFixed(2);
 			let d = '';
 			let k = 1;
-			let under = false;
 			for (const op of g.ops) {
 				d += op;
-				for (let j = 0; j < takes[op]; j++) {
-					const v = n(k++);
-					// the numbers come in x, y pairs; a y past the box's foot is a letter that reaches under it
-					if (j % 2 === 1 && v > w.height) under = true;
-					d += (j ? ' ' : '') + v;
-				}
+				for (let j = 0; j < takes[op]; j++) d += (j ? ' ' : '') + n(k++);
 			}
-			letters.push({ d, x: +(x + gain * 0.5).toFixed(2), advance: n(0), under });
+			// which letters reach under the box is the brand's (the sync checks it along the curves), not
+			// read off the numbers here: a control point may lie past the baseline where the ink does not
+			letters.push({ d, x: +(x + gain * 0.5).toFixed(2), advance: n(0), under: g.under === true });
 			x += n(0) + gain;
 		}
 		return { letters, width: +x.toFixed(2) };
