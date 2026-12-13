@@ -50,9 +50,10 @@ export const usePics = () => {
 //
 // While the phone menu or a panel of the head line is open, what moves rests (frame.css holds the keyframes; what a
 // pointer had set going, a transition, is held here), and no frame is seen for the first time: one that shows then is
-// kept as it was. Contact's panel is small, so only a frame wholly under it rests and is kept; one out of it is seen as
-// ever. When what was open closes, the frames are watched again — what was queued while it was open is dropped, what
-// shows at that moment comes in, and what has gone by waits.
+// kept as it was. Contact's panel is small, so only a frame all of whose drawing in the window lies under it rests and is
+// kept (its keyframes rest; a transition the pointer starts runs on, as it moves what is drawn); one out of it is seen
+// as ever. When what was open closes, the frames are watched again — what was queued while it was open is dropped,
+// what shows at that moment comes in, and what has gone by waits.
 let watcher: IntersectionObserver | undefined;
 /** the head line's height the watcher was made for */
 let under = 0;
@@ -75,7 +76,7 @@ const drawnIn = (el: HTMLElement) => {
 	box.dataset.picDrawn = '';
 	box.setAttribute('aria-hidden', 'true');
 	box.style.cssText =
-		'position: absolute; inset: calc(var(--pic-drawn-top, 0) * 100%) 0 calc(var(--pic-drawn-foot, 0) * 100%); pointer-events: none;';
+		'position: absolute; inset: calc(var(--pic-drawn-top, 0) * 100%) calc(var(--pic-drawn-side, 0) * 100%) calc(var(--pic-drawn-foot, 0) * 100%); pointer-events: none;';
 	el.append(box);
 	frames.set(box, el);
 	return box;
@@ -104,9 +105,168 @@ const covers = '#e1v2-menu, #e1v2-research, #e1v2-publications, #e1v2-software';
 const covered = () => document.querySelector(covers) !== null;
 /** Contact's panel, a small one under the head line at the right: it covers only what lies under it */
 const contactIn = () => document.getElementById('e1v2-contact');
-/** a part of the window lies wholly under a panel */
-const within = (part: DOMRectReadOnly, panel: DOMRectReadOnly) =>
-	part.left >= panel.left && part.right <= panel.right && part.top >= panel.top && part.bottom <= panel.bottom;
+
+type Rect = { l: number; r: number; t: number; b: number };
+
+/** the pieces of a part of the window that lie outside a panel */
+const outside = (v: DOMRectReadOnly, p: DOMRectReadOnly) => {
+	const out: Rect[] = [];
+	const l = Math.max(v.left, p.left);
+	const r = Math.min(v.right, p.right);
+	out.push({ l: v.left, r: Math.min(v.right, p.left), t: v.top, b: v.bottom });
+	out.push({ l: Math.max(v.left, p.right), r: v.right, t: v.top, b: v.bottom });
+	out.push({ l, r, t: v.top, b: Math.min(v.bottom, p.top) });
+	out.push({ l, r, t: Math.max(v.top, p.bottom), b: v.bottom });
+	return out.filter((q) => q.r > q.l && q.b > q.t);
+};
+
+// What a frame draws, for the panel's test: its box as it stands on the screen — the box's own sides and corners (frame.css
+// gives it the frame's rounding, b the ring's disc), turned and sized as the frame and the box are (e's print is tilted).
+type Drawn = { cx: number; cy: number; cos: number; sin: number; s: number; w: number; h: number; r: number[] };
+
+const numberIn = (v: string) => {
+	const n = parseFloat(v);
+	return Number.isFinite(n) ? n : 0;
+};
+const turnOf = (st: CSSStyleDeclaration) => {
+	const m = /^(-?[\d.]+(?:e[-+]?\d+)?)deg$/.exec(st.rotate);
+	return m ? parseFloat(m[1]) : 0;
+};
+const sizeOf = (st: CSSStyleDeclaration) => (st.scale === 'none' ? 1 : numberIn(st.scale) || 1);
+
+/** the box of a frame as drawn, from its upright bounds on the screen */
+const drawnOf = (el: Element, box: Element, at: DOMRectReadOnly): Drawn => {
+	const fs = getComputedStyle(el);
+	const bs = getComputedStyle(box);
+	const turn = ((turnOf(fs) + turnOf(bs)) * Math.PI) / 180;
+	const s = sizeOf(fs) * sizeOf(bs);
+	const cos = Math.cos(turn);
+	const sin = Math.sin(turn);
+	// the box's own sides, from the upright bounds its turned self fills
+	const c = Math.abs(cos);
+	const n = Math.abs(sin);
+	const det = c * c - n * n;
+	const bw = at.width / s;
+	const bh = at.height / s;
+	const w = n > 1e-6 && det > 1e-3 ? (c * bw - n * bh) / det : bw;
+	const h = n > 1e-6 && det > 1e-3 ? (c * bh - n * bw) / det : bh;
+	const r = [bs.borderTopLeftRadius, bs.borderTopRightRadius, bs.borderBottomRightRadius, bs.borderBottomLeftRadius].flatMap(
+		(v) => {
+			const [x, y = x] = v.split(' ');
+			const len = (q: string, side: number) => (q.endsWith('%') ? (numberIn(q) / 100) * side : numberIn(q));
+			return [len(x, w), len(y, h)];
+		}
+	);
+	// corners that together pass a side are drawn smaller, all by the same share (as CSS does)
+	const fit = (side: number, a: number, b: number) => (a + b > side ? side / (a + b) : 1);
+	const f = Math.min(fit(w, r[0], r[2]), fit(w, r[6], r[4]), fit(h, r[1], r[7]), fit(h, r[3], r[5]));
+	return { cx: at.left + at.width / 2, cy: at.top + at.height / 2, cos, sin, s, w, h, r: r.map((v) => v * f) };
+};
+
+/** the box upright: does a piece of the rectangle (in the box's own measure, from its middle) lie inside its corners */
+const meetsUpright = (d: Drawn, l: number, r: number, t: number, b: number) => {
+	const W = d.w / 2;
+	const H = d.h / 2;
+	l = Math.max(l, -W);
+	r = Math.min(r, W);
+	t = Math.max(t, -H);
+	b = Math.min(b, H);
+	if (r <= l || b <= t) return false;
+	const [tlx, tly, trx, try_, brx, bry, blx, bly] = d.r;
+	// each corner: the square its curve is cut from (left, right, top, foot), the middle of the curve, its radii
+	const corners = [
+		[-W, -W + tlx, -H, -H + tly, -W + tlx, -H + tly, tlx, tly],
+		[W - trx, W, -H, -H + try_, W - trx, -H + try_, trx, try_],
+		[W - brx, W, H - bry, H, W - brx, H - bry, brx, bry],
+		[-W, -W + blx, H - bly, H, -W + blx, H - bly, blx, bly]
+	].filter((k) => k[6] > 0 && k[7] > 0);
+	// a piece out of every corner's square is drawn
+	const cut = (lo: number, hi: number, at: number[]) =>
+		[lo, hi, ...at.filter((v) => v > lo && v < hi)].sort((p, q) => p - q);
+	const xs = cut(l, r, corners.flatMap((k) => [k[0], k[1]]));
+	const ys = cut(t, b, corners.flatMap((k) => [k[2], k[3]]));
+	for (let i = 0; i + 1 < xs.length; i++)
+		for (let j = 0; j + 1 < ys.length; j++) {
+			if (xs[i + 1] <= xs[i] || ys[j + 1] <= ys[j]) continue;
+			const x = (xs[i] + xs[i + 1]) / 2;
+			const y = (ys[j] + ys[j + 1]) / 2;
+			if (!corners.some((k) => x > k[0] && x < k[1] && y > k[2] && y < k[3])) return true;
+		}
+	// in a corner's square, a piece inside its curve is drawn: the point of the piece nearest the curve's middle (measured
+	// in the curve's own radii) says
+	for (const k of corners) {
+		const ul = Math.max(l, k[0]);
+		const ur = Math.min(r, k[1]);
+		const ut = Math.max(t, k[2]);
+		const ub = Math.min(b, k[3]);
+		if (ur <= ul || ub <= ut) continue;
+		const x = Math.min(Math.max(k[4], ul), ur);
+		const y = Math.min(Math.max(k[5], ut), ub);
+		if (((x - k[4]) / k[6]) ** 2 + ((y - k[5]) / k[7]) ** 2 < 1) return true;
+	}
+	return false;
+};
+
+type Point = [number, number];
+/** how far apart two convex outlines are: below zero when they share some area */
+const gap = (a: Point[], b: Point[]) => {
+	const edges = (p: Point[]) => p.map((q, i) => [q, p[(i + 1) % p.length]] as const);
+	let apart = false;
+	for (const [p, q] of [...edges(a), ...edges(b)]) {
+		const nx = q[1] - p[1];
+		const ny = p[0] - q[0];
+		const on = (pts: Point[]) => pts.map(([x, y]) => x * nx + y * ny);
+		const pa = on(a);
+		const pb = on(b);
+		if (Math.max(...pa) <= Math.min(...pb) || Math.max(...pb) <= Math.min(...pa)) apart = true;
+	}
+	if (!apart) return -1;
+	const toSegment = ([x, y]: Point, [p, q]: readonly [Point, Point]) => {
+		const dx = q[0] - p[0];
+		const dy = q[1] - p[1];
+		const t = dx || dy ? Math.min(1, Math.max(0, ((x - p[0]) * dx + (y - p[1]) * dy) / (dx * dx + dy * dy))) : 0;
+		return Math.hypot(x - p[0] - t * dx, y - p[1] - t * dy);
+	};
+	let least = Infinity;
+	for (const pt of a) for (const e of edges(b)) least = Math.min(least, toSegment(pt, e));
+	for (const pt of b) for (const e of edges(a)) least = Math.min(least, toSegment(pt, e));
+	return least;
+};
+
+/** does a piece of a rectangle on the screen lie inside what the frame draws */
+const meets = (d: Drawn, q: Rect) => {
+	if (Math.abs(d.sin) < 1e-6 && d.cos > 0)
+		return meetsUpright(d, (q.l - d.cx) / d.s, (q.r - d.cx) / d.s, (q.t - d.cy) / d.s, (q.b - d.cy) / d.s);
+	// turned (only by a few degrees): the rectangle in the box's own measure is turned the other way, and the box is taken
+	// with every corner as round as its roundest, which leaves it no larger than it is drawn
+	const own = (x: number, y: number): Point => [
+		((x - d.cx) * d.cos + (y - d.cy) * d.sin) / d.s,
+		(-(x - d.cx) * d.sin + (y - d.cy) * d.cos) / d.s
+	];
+	const round = Math.min(Math.max(...d.r), d.w / 2, d.h / 2);
+	const W = d.w / 2 - round;
+	const H = d.h / 2 - round;
+	const core: Point[] = [
+		[-W, -H],
+		[W, -H],
+		[W, H],
+		[-W, H]
+	];
+	const g = gap(core, [own(q.l, q.t), own(q.r, q.t), own(q.r, q.b), own(q.l, q.b)]);
+	return g < 0 || g < round;
+};
+
+/** All of a frame that is in the window lies under the panel: what of it shows outside the panel is none of what the
+ * frame draws (a ring's or an arch's empty corners, the corners a tilted print leaves). */
+const hidden = (el: Element, box: Element, part: DOMRectReadOnly, bounds: DOMRectReadOnly, at: DOMRectReadOnly) => {
+	const out = outside(part, at);
+	if (out.length === 0) return true;
+	// clear of the panel: shown as the watcher saw it
+	if (Math.min(part.right, at.right) <= Math.max(part.left, at.left) || Math.min(part.bottom, at.bottom) <= Math.max(part.top, at.top))
+		return false;
+	const d = drawnOf(el, box, bounds);
+	return !out.some((q) => meets(d, q));
+};
 
 /** watches, while frames are watched, for a menu or a panel to open or close */
 let cover: MutationObserver | undefined;
@@ -114,8 +274,6 @@ let cover: MutationObserver | undefined;
 let over = false;
 /** Contact's panel, while it is open */
 let panel: HTMLElement | null = null;
-/** a frame rests: a cover of the whole page is open, or Contact's panel lies over all of the frame in the window */
-const rests = (el: HTMLElement) => over || el.dataset.picHid !== undefined;
 /** a frame's transitions held (or let go) */
 const holdIn = (el: Element, on: boolean) => {
 	for (const a of el.getAnimations({ subtree: true }))
@@ -124,17 +282,19 @@ const holdIn = (el: Element, on: boolean) => {
 			else if (a.playState === 'paused') a.play();
 		}
 };
-/** one that starts in a resting frame (the pointer losing a card to the dark ground a panel lays) is held too */
-const holdNew = (e: Event) => {
+/** a transition that starts in a frame: held while a cover of the whole page is open (the pointer losing a card to the
+ * dark ground a panel lays); while Contact's panel is open it may move what the frame draws, so the frames are followed */
+const onRun = (e: Event) => {
 	const el = e.target instanceof Element ? e.target.closest('[data-frame]') : null;
-	if (el instanceof HTMLElement && watching.has(el) && rests(el)) holdIn(el, true);
+	if (!(el instanceof HTMLElement) || !watching.has(el)) return;
+	if (over) holdIn(el, true);
+	else if (panel) look();
 };
-/** a frame goes wholly under Contact's panel, or comes out of it */
+/** a frame goes wholly under Contact's panel (its keyframes rest, frame.css), or comes out of it */
 const hide = (el: HTMLElement, on: boolean) => {
 	if (on === (el.dataset.picHid !== undefined)) return;
 	if (on) el.dataset.picHid = '';
 	else delete el.dataset.picHid;
-	if (!over) holdIn(el, on);
 };
 
 /** a frame is seen for the first time: one that waited comes in (and says so) */
@@ -147,8 +307,7 @@ const see = (el: HTMLElement) => {
 };
 
 /** the part of a box in the window, below the head line */
-const partOf = (box: Element) => {
-	const r = box.getBoundingClientRect();
+const partOf = (r: DOMRectReadOnly) => {
 	const { clientWidth: w, clientHeight: h } = document.documentElement;
 	const top = Math.max(r.top, under);
 	const bottom = Math.min(r.bottom, h);
@@ -157,9 +316,19 @@ const partOf = (box: Element) => {
 	return bottom > top && right > left ? new DOMRect(left, top, right - left, bottom - top) : null;
 };
 
-// While Contact's panel is open, the frames in the window are looked at again as the page moves under it (the watcher
-// reports only what crosses the window's edges): one that goes wholly under the panel rests, and one that comes out
-// of it is seen.
+/** a frame in the window is changing (a transition the pointer started moves or sizes what it draws) */
+const changing = () => {
+	for (const el of watching.keys())
+		if (el.dataset.picLive !== undefined)
+			for (const a of el.getAnimations({ subtree: true }))
+				if (a instanceof CSSTransition && a.playState === 'running') return true;
+	return false;
+};
+
+// While Contact's panel is open, the frames in the window are looked at again whenever what they draw may have moved
+// against it (the watcher reports only what crosses the window's edges): as the page scrolls or the window changes, as
+// the pointer comes onto or leaves something (a hover sizes b's ring and lifts e's print), and frame by frame while a
+// transition runs. One that goes wholly under the panel rests, and one that comes out of it is seen.
 let looking = 0;
 const lookNow = () => {
 	looking = 0;
@@ -168,15 +337,32 @@ const lookNow = () => {
 	const came: HTMLElement[] = [];
 	for (const [el, box] of watching) {
 		if (el.dataset.picLive === undefined) continue;
-		const part = partOf(box);
-		const hid = part !== null && within(part, at);
+		const bounds = box.getBoundingClientRect();
+		const part = partOf(bounds);
+		const hid = part !== null && hidden(el, box, part, bounds, at);
 		hide(el, hid);
 		if (!hid && part && !seen.has(el) && see(el)) came.push(el);
 	}
 	for (const el of came) settle(el);
+	if (changing()) look();
 };
 const look = () => {
 	if (!looking) looking = requestAnimationFrame(lookNow);
+};
+const lookOn = (on: boolean) => {
+	if (on) {
+		addEventListener('scroll', look, { passive: true });
+		addEventListener('resize', look);
+		addEventListener('pointerover', look, { capture: true, passive: true });
+		addEventListener('pointerout', look, { capture: true, passive: true });
+		return;
+	}
+	removeEventListener('scroll', look);
+	removeEventListener('resize', look);
+	removeEventListener('pointerover', look, true);
+	removeEventListener('pointerout', look, true);
+	if (looking) cancelAnimationFrame(looking);
+	looking = 0;
 };
 
 const turnOver = () => {
@@ -187,23 +373,17 @@ const turnOver = () => {
 	const closed = (over && !now) || (panel !== null && p === null);
 	over = now;
 	if (p !== panel) {
-		if (!panel) {
-			window.addEventListener('scroll', look, { passive: true });
-			window.addEventListener('resize', look);
-		}
+		if (!panel) lookOn(true);
 		panel = p;
 		if (p) look();
 		else {
-			window.removeEventListener('scroll', look);
-			window.removeEventListener('resize', look);
-			if (looking) cancelAnimationFrame(looking);
-			looking = 0;
-			for (const el of watching.keys()) delete el.dataset.picHid;
+			lookOn(false);
+			for (const el of watching.keys()) hide(el, false);
 		}
 	}
-	for (const el of watching.keys()) holdIn(el, rests(el));
-	if (over || panel) document.addEventListener('transitionrun', holdNew, true);
-	else document.removeEventListener('transitionrun', holdNew, true);
+	for (const el of watching.keys()) holdIn(el, over);
+	if (over || panel) document.addEventListener('transitionrun', onRun, true);
+	else document.removeEventListener('transitionrun', onRun, true);
 	if (closed) rewatch();
 };
 
@@ -216,7 +396,7 @@ const report = (entries: IntersectionObserverEntry[]) => {
 		const now = shows(e);
 		if (now) el.dataset.picLive = '';
 		else delete el.dataset.picLive;
-		hide(el, now && at !== undefined && within(e.intersectionRect, at));
+		hide(el, now && at !== undefined && hidden(el, e.target, e.intersectionRect, e.boundingClientRect, at));
 		if (seen.has(el)) continue;
 		if (!now) {
 			waiting.add(el);
@@ -304,12 +484,9 @@ export const frame = (el: HTMLElement) => {
 			cover = undefined;
 			over = false;
 			panel = null;
-			document.removeEventListener('transitionrun', holdNew, true);
+			document.removeEventListener('transitionrun', onRun, true);
 			window.removeEventListener('resize', refit);
-			window.removeEventListener('scroll', look);
-			window.removeEventListener('resize', look);
-			if (looking) cancelAnimationFrame(looking);
-			looking = 0;
+			lookOn(false);
 		}
 		report(rest);
 	};

@@ -14,6 +14,12 @@
 	inherits: true;
 	initial-value: 0;
 }
+/* and from each side, as fractions of its width */
+@property --pic-drawn-side {
+	syntax: '<number>';
+	inherits: true;
+	initial-value: 0;
+}
 :root[data-pics] [data-frame] {
 	--k: 0;
 	--fill: linear-gradient(180deg, rgb(235 230 220 / 0.05), rgb(235 230 220 / 0) 72%), #0e1722;
@@ -39,6 +45,11 @@
 /* The member before and the member after keep their places in the run whichever of them a profile has. */
 :root[data-pics] a.after > [data-frame='next'] {
 	--k: 1;
+}
+/* the box over the drawn part has its corners too (the frame's rounding, unless a form draws another shape there), so
+   that what lies in a corner it leaves empty is not taken for drawn (pic.svelte.ts, under Contact's panel) */
+:root[data-pics] [data-frame] > [data-pic-drawn] {
+	border-radius: inherit;
 }
 
 /* The phone menu covers the page on its own ground and a panel of the head line (Research, Publications, Software)
