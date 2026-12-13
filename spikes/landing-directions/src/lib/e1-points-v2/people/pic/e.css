@@ -1,7 +1,7 @@
 /* e · a print, a little askew. The picture is printed on a card of dusk blue with a wider margin at the foot, and each
    card lies at its own small angle (under two degrees, from where it stands in its row), as prints laid on a table;
    the margin frames any picture, whatever its ground. Pointing at a member (or reaching the card with the keyboard):
-   the print straightens and lifts. Coming into the window: it drops in at a wider angle and settles. */
+   the print straightens and lifts. Coming into the window: it is laid down at a wider angle and settles. */
 :root[data-pics='e'] [data-frame] {
 	--tilt: -1.6deg;
 	/* the margins, in parts of the card's width (cqw: the card is its own container) or, on the small ones, in px; the
@@ -132,10 +132,12 @@
 	}
 }
 
+/* laid down: from a little smaller and four times the tilt, so the print never leaves its own box on the way (a drop from
+   below would cross the name under a narrow card) */
 @keyframes pic-e-in {
 	from {
 		opacity: 0;
 		rotate: calc(var(--tilt) * 4);
-		translate: 0 18px;
+		scale: 0.9;
 	}
 }
