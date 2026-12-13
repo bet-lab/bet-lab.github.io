@@ -5,15 +5,22 @@
 	import { EMAIL, PICTURE_ALT, STEPS, TOOLS, fieldOf } from './content.js';
 	import { pictureOf, plateSrc, type Pieces } from './media.js';
 	import { createLight, type Light } from './light.js';
+	import Trace from './Trace.svelte';
 	import { LENGTH, PLATES, frame, script, type Frame, type PlateId, type Script } from './world.js';
 
 	const AT = script(0.45).stops.map((s) => (s.arrive + s.leave) / 2);
 	const ANCHOR: Partial<Record<PlateId, string>> = { mol: 'fields', path: 'path', end: 'contact' };
 	const SIZES = '(max-aspect-ratio: 9077/10000) 195vw, (min-aspect-ratio: 17701/10000) 100vw, 177vh';
+	/** Pieces on which the light also draws the field's work on the floor. */
+	const TRACED: PlateId[] = ['heat', 'forecast', 'mpc'];
 
 	let { pieces = 'now' }: { pieces?: Pieces } = $props();
 
 	const field = fieldOf;
+	/** A field's name breaks only at its separator, never inside a part ("Heat transfer"). */
+	const parts = (name: string) => name.split(' · ');
+	/** Pictures that stand taller than the glass push their caption up, clear of the glass. */
+	const TALL = new Set(['object-site/forecast-b']);
 	const alt = (id: PlateId) => PICTURE_ALT[pictureOf(id, pieces)] ?? '';
 	const span = (id: PlateId) => PLATES.find((p) => p.id === id)!;
 	/** World position at which a caption lights up: a little way into its piece of glass. */
@@ -94,6 +101,19 @@
 			const [first, last] = el.dataset.say!.split(',').map(Number);
 			return { el, first, last, side: Number(el.dataset.side ?? 0), shown: -1, moved: NaN };
 		});
+
+		// The light draws the past and the plan as it crosses the glass (up to 1/tail). Once it has
+		// left the glass, the next reading arrives on its own clock (the rest, up to 1), so it is seen
+		// however fast the page is scrolled; going back before the glass starts it over.
+		const LATE_MS = 1200;
+		const traces = Array.from(box.querySelectorAll<SVGElement>('[data-trace]')).map((el) => ({
+			el,
+			a: Number(el.dataset.a),
+			b: Number(el.dataset.b),
+			late: 1 / Number(el.dataset.tail),
+			left: NaN,
+			shown: -1
+		}));
 
 		const intro = box.querySelector<HTMLElement>('.intro');
 		const close = box.querySelector<HTMLElement>('.say.close');
@@ -210,6 +230,18 @@
 				}
 			}
 
+			for (const t of traces) {
+				const cross = clamp((head - t.a) / (t.b - t.a), 0, 1);
+				if (cross < 1) t.left = NaN;
+				else if (Number.isNaN(t.left)) t.left = now;
+				const after = Number.isNaN(t.left) ? 0 : ease(0, 1, (now - t.left) / LATE_MS);
+				const v = Math.round((cross < 1 ? cross * t.late : t.late + (1 - t.late) * after) * 1000) / 1000;
+				if (v !== t.shown) {
+					t.shown = v;
+					t.el.style.setProperty('--t', String(v));
+				}
+			}
+
 			const lift = f.h - rect.bottom;
 			cut(box, lift > 0 ? lift + header - 6 : null);
 
@@ -280,6 +312,7 @@
 			cut(box, null);
 			if (close) delete close.dataset.high;
 			for (const c of caps) c.el.style.opacity = '';
+			for (const t of traces) t.el.style.removeProperty('--t');
 			if (intro) {
 				intro.style.opacity = '';
 				intro.style.pointerEvents = '';
@@ -363,8 +396,17 @@
 							{#if p.id === 'mol'}
 								<h2 class="say" data-say="1,5">One method, carried through many fields.</h2>
 							{/if}
-							<div class="cap field" data-on={lightAt(p.id)} style:--x="{(span(p.id).entry - p.c + 0.5) * 100}%">
-								<h3>{f.name}</h3>
+							<div
+								class="cap field"
+								class:tall={TALL.has(pictureOf(p.id, pieces))}
+								data-on={lightAt(p.id)}
+								style:--x="{(span(p.id).entry - p.c + 0.5) * 100}%"
+							>
+								<h3>
+									{#each parts(f.name) as part, k (part)}{#if k > 0}{' · '}{/if}<span class="part"
+											>{part}</span
+										>{/each}
+								</h3>
 								<p>{f.line}</p>
 							</div>
 						{:else if p.id === 'path'}
@@ -422,6 +464,9 @@
 							decoding="async"
 						/>
 					</div>
+					{#if pieces === 'c' && TRACED.includes(p.id)}
+						<Trace id={p.id} a={span(p.id).entry} b={span(p.id).exit} c={p.c} />
+					{/if}
 				</section>
 			{/each}
 		</div>
@@ -567,6 +612,9 @@
 		line-height: 1.15;
 		letter-spacing: -0.018em;
 	}
+	.cap .part {
+		white-space: nowrap;
+	}
 	.cap p {
 		max-width: 25em;
 		margin-top: 8px;
@@ -676,6 +724,9 @@
 	}
 
 	/* ---- The still page: plates one under another. ---- */
+	.stage:not(.live) .st :global(.trace) {
+		display: none;
+	}
 	.stage:not(.live) .st:not(.first) {
 		padding: clamp(64px, 9vw, 128px) var(--gutter) 0;
 	}
@@ -858,6 +909,9 @@
 	}
 	.live .st-mol {
 		--cy: 0.47;
+	}
+	.live .cap.tall {
+		--cy: 0.37;
 	}
 	.live .st-path {
 		--cy: 0.55;
