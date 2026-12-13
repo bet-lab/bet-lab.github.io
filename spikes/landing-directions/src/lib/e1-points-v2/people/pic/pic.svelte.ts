@@ -30,8 +30,13 @@ export const usePics = () => {
 		const root = document.documentElement;
 		open++;
 		root.dataset.pics = v;
+		// the engine knows the properties the forms register (frame.css), so a form may move by them (c's dots grow by
+		// them on the way in; an engine without registration would step them, so there it comes in by its opacity)
+		if (getComputedStyle(root).getPropertyValue('--pic-drawn-top').trim()) root.dataset.picsRegistered = '';
 		return () => {
-			if (--open === 0) delete root.dataset.pics;
+			if (--open > 0) return;
+			delete root.dataset.pics;
+			delete root.dataset.picsRegistered;
 		};
 	});
 };

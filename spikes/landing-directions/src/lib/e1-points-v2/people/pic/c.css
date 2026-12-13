@@ -113,7 +113,12 @@
 		--pic-core: 0% !important;
 		--pic-mid: 0 !important;
 	}
+	/* coming in, the dots grow out of nothing where the engine can move them (pic.svelte.ts says so on the root; it
+	   would step them else, all at once halfway), and the frame comes up as a whole where it cannot */
 	:root[data-pics='c'] [data-frame][data-pic-in] {
+		animation: pic-c-up 0.7s var(--ease) calc(var(--k) * 90ms) backwards;
+	}
+	:root[data-pics='c'][data-pics-registered] [data-frame][data-pic-in] {
 		animation: pic-c-in 1.3s var(--ease) calc(var(--k) * 90ms) backwards;
 	}
 }
@@ -132,5 +137,10 @@
 	45% {
 		--pic-core: 0%;
 		--pic-mid: 0;
+	}
+}
+@keyframes pic-c-up {
+	from {
+		opacity: 0;
 	}
 }

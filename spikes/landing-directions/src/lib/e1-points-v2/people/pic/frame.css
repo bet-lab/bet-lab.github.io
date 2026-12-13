@@ -3,7 +3,8 @@
    together; `--fill` is the face of a frame without a picture, one step lighter than the night, as the frame has always
    had. The four places: data-frame = card · head · with · next. */
 /* the part of a frame its form draws, as fractions of its height cut from the top and from the foot (pic.svelte.ts lays
-   the box it watches over that part): registered, so that a form changing it can move it with what it draws */
+   the box it watches over that part); a form that changes it as what it draws moves gives the box's edges the same
+   transition (b), which needs no registration */
 @property --pic-drawn-top {
 	syntax: '<number>';
 	inherits: true;
