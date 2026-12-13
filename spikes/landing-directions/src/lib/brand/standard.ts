@@ -5,7 +5,9 @@
 import { wordmark as w } from './wordmark.js';
 
 /**
- * The standard heights, px: the height of the b. `<Wordmark size="s" />` sets one; in CSS they
+ * The standard heights, px: the height of the wordmark's box, from the top of the b down to the
+ * baseline (730 units of the outlines). The round e reaches `wordmark.below` units under it, and
+ * that is not part of the height. `<Wordmark size="s" />` sets one; in CSS they
  * are `var(--wordmark-…)` on the wordmark itself.
  */
 export const sizes = { xs: 12, s: 16, m: 20, l: 24, xl: 36, '2xl': 48, '3xl': 72, '4xl': 96 } as const;
@@ -44,3 +46,17 @@ export const weightAt = (h: number) => along(weights, h);
 
 /** What every gap between letters gains at `h` px, in the units of the outlines (the small cut). */
 export const gapAt = (h: number) => along(w.smallCut, h);
+
+/**
+ * Where `h` px falls in the small cut: the rows of `smallCut` it lies between and how far along
+ * (0 at the first). Below the first row it is that row; from the last row up it is the normal cut.
+ * A letter the small cut redraws (the e) is drawn between the same two rows.
+ */
+export const cutAt = (h: number): readonly [number, number, number] => {
+	const rows = w.smallCut;
+	if (h <= rows[0][0]) return [0, 0, 0];
+	for (let i = 1; i < rows.length; i++) {
+		if (h <= rows[i][0]) return [i - 1, i, (h - rows[i - 1][0]) / (rows[i][0] - rows[i - 1][0])];
+	}
+	return [rows.length - 1, rows.length - 1, 0];
+};

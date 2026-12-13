@@ -2,11 +2,16 @@
 	// One drawing of the wordmark (Wordmark.svelte is what a page uses). It reads the height it is
 	// shown at and follows it, whatever set that height: the stroke weight that goes with the size
 	// (standard.ts), and at 24px and below the brand's small cut, which moves the letters
-	// apart so the gaps between them stay open. `size` is the height it is drawn for before it can
-	// look — on the prerendered page — and, when it names a standard size, its height unless the
-	// place says otherwise. `index` is its place among the drawings of one wordmark: the place
+	// apart so the gaps between them stay open (and opens the e's lower stroke with them). The
+	// drawing is the wordmark's box — the b's height — and the round e reaches a little under it
+	// (`wordmark.below`): the svg lets exactly that much show (`overflow: visible` with a clip that
+	// reaches `below` under the box) instead of making the place's box taller, so a place that
+	// sets the height sets the height of the box — and a letter that comes in from far below the
+	// box, as the headers' entrance does, stays out of sight until it is there. `size` is
+	// the height it is drawn for before it can look — on the prerendered page — and, when it names
+	// a standard size, its height unless the place says otherwise. `index` is its place among the drawings of one wordmark: the place
 	// picks one of them (`--wordmark-pick`) and the others close up to nothing.
-	import { gapAt, sizes, weightAt, type Size } from './standard.js';
+	import { cutAt, gapAt, sizes, weightAt, type Size } from './standard.js';
 	import { wordmark as w } from './wordmark.js';
 
 	let {
@@ -47,28 +52,40 @@
 	/** Numbers each path command takes. */
 	const takes: Record<string, number> = { M: 2, L: 2, C: 6, Z: 0 };
 
+	type Rows = readonly (readonly number[])[];
+	/** A letter of wordmark.ts: its own weights where it has more than the masters, and its small-cut outlines where the cut redraws it. */
+	type Glyph = { ops: string; at: Rows; weights?: readonly number[]; small?: readonly Rows[] };
+
 	/** The letters at this weight, each with the place it starts at, and the width of the word. */
 	const drawn = $derived.by(() => {
-		const marks = w.weights;
-		const S = Math.min(marks[marks.length - 1], Math.max(marks[0], stroke));
-		let hi = 1;
-		while (hi < marks.length - 1 && marks[hi] < S) hi++;
-		const t = (S - marks[hi - 1]) / (marks[hi] - marks[hi - 1]);
+		// where the height falls in the small cut; nothing from its last row up (the normal cut)
+		const cut = height !== undefined && height < w.smallCut[w.smallCut.length - 1][0] ? cutAt(height) : undefined;
+		const letters: { d: string; x: number }[] = [];
 		let x = 0;
-		const letters = w.word.map((g, i) => {
-			const { ops, at } = w.glyphs[g];
-			const [from, to] = [at[hi - 1], at[hi]];
-			const n = (k: number) => +(from[k] + (to[k] - from[k]) * t).toFixed(2);
+		for (const index of w.word) {
+			const g: Glyph = w.glyphs[index];
+			const marks = g.weights ?? w.weights;
+			const S = Math.min(marks[marks.length - 1], Math.max(marks[0], stroke));
+			let top = 1;
+			while (top < marks.length - 1 && marks[top] < S) top++;
+			const t = (S - marks[top - 1]) / (marks[top] - marks[top - 1]);
+			// the numbers at one master: the normal cut, or for a letter the small cut redraws, drawn
+			// between the two small-cut sizes the height lies between
+			const master = (m: number, k: number) => {
+				if (!g.small || cut === undefined) return g.at[m][k];
+				const first = g.small[cut[0]][m][k];
+				return first + (g.small[cut[1]][m][k] - first) * cut[2];
+			};
+			const n = (k: number) => +(master(top - 1, k) + (master(top, k) - master(top - 1, k)) * t).toFixed(2);
 			let d = '';
 			let k = 1;
-			for (const op of ops) {
+			for (const op of g.ops) {
 				d += op;
 				for (let j = 0; j < takes[op]; j++) d += (j ? ' ' : '') + n(k++);
 			}
-			const letter = { d, x: +(x + gain * 0.5).toFixed(2) };
+			letters.push({ d, x: +(x + gain * 0.5).toFixed(2) });
 			x += n(0) + gain;
-			return letter;
-		});
+		}
 		return { letters, width: +x.toFixed(2) };
 	});
 
@@ -84,6 +101,7 @@
 	viewBox="0 0 {drawn.width} {w.height}"
 	style={heights}
 	style:--k={index}
+	style:--below={w.below / w.height}
 	data-size={typeof size === 'string' ? size : undefined}
 	style:aspect-ratio="{drawn.width} / {w.height}"
 	role={label ? 'img' : undefined}
@@ -111,6 +129,11 @@
 		height: calc((1 - var(--off)) * var(--tall, 1em));
 		width: auto;
 		fill: currentColor;
+		/* the e reaches under the box (wordmark.below), outside the viewBox: that much shows (and a
+		   pixel more, since a clip is not smoothed along its edge and would bite the e's soft last
+		   row), and nothing else outside the box does */
+		overflow: visible;
+		clip-path: inset(0 0 calc(-100% * var(--below) - 1px) 0);
 	}
 	/* A standard size is its own height. :where() keeps these below any rule of the place, so a
 	   place's own `height` always wins. The lengths ride on the element (`heights`). */
