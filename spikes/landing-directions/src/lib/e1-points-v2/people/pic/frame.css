@@ -29,12 +29,13 @@
 	--k: 1;
 }
 
-/* The phone menu covers the page on its own ground: what turns, breathes or comes in behind it rests until it closes
-   (every way in is keyframes, so it rests too). */
-:root[data-pics]:has(#e1v2-menu) [data-frame],
-:root[data-pics]:has(#e1v2-menu) [data-frame] img,
-:root[data-pics]:has(#e1v2-menu) [data-frame]::before,
-:root[data-pics]:has(#e1v2-menu) [data-frame]::after {
+/* The phone menu covers the page on its own ground, and a panel of the head line (Research, Publications, Software)
+   covers its top and darkens the rest: what turns, breathes or comes in behind them rests until they close (every way
+   in is keyframes, so it rests too). */
+:root[data-pics]:has(#e1v2-menu, #e1v2-research, #e1v2-publications, #e1v2-software) [data-frame],
+:root[data-pics]:has(#e1v2-menu, #e1v2-research, #e1v2-publications, #e1v2-software) [data-frame] img,
+:root[data-pics]:has(#e1v2-menu, #e1v2-research, #e1v2-publications, #e1v2-software) [data-frame]::before,
+:root[data-pics]:has(#e1v2-menu, #e1v2-research, #e1v2-publications, #e1v2-software) [data-frame]::after {
 	animation-play-state: paused;
 }
 

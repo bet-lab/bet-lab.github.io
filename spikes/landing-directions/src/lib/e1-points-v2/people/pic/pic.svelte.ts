@@ -38,20 +38,22 @@ export const usePics = () => {
 
 // One watcher for every frame. A frame in the window at its first report has been seen as it is: it does not come in
 // again. A frame first reported out of the window waits in its form's first state (`data-pic-wait`) and comes in when it
-// reaches the window. Waiting only hides a frame (no form moves or clips it then), so the box watched is where the
-// frame stands, and it comes in as soon as a pixel of what it draws shows: inside the window and below the head line,
+// reaches the window. Waiting only hides a frame (no form moves or clips it then), so where the frame stands is where it
+// is watched, and it comes in as soon as a pixel of what it draws shows: inside the window and below the head line,
 // which stands over the page on its own ground. The line's height is the page's `--head`; the watcher is made again when
-// a resize changes it. A form whose drawing leaves an empty band at the top or the foot of the frame (b's ring stands
-// low) gives the drawn part as fractions of the frame's height, the same in all four places: `--pic-drawn-top`,
-// `--pic-drawn-foot`.
+// a resize changes it.
+//
+// What is watched is an empty box laid in the frame over the part its form draws: the whole frame, or less where the
+// form leaves an empty band at the top or the foot (b's ring stands low) and says so as fractions of the frame's height,
+// the same in all four places (`--pic-drawn-top`, `--pic-drawn-foot`). The box is the drawn part itself, so its edges
+// are reported as they cross the window's, also in a window too low to hold the frame.
 let watcher: IntersectionObserver | undefined;
-/** the form the watcher was made for (another form on the same page, and it is made again) */
-let made: string | null = null;
 /** the head line's height the watcher was made for */
 let under = 0;
-/** the band of the frame the form draws in, as fractions of its height cut from the top and from the foot */
-let drawn = { top: 0, foot: 0 };
-const watching = new Set<HTMLElement>();
+/** each frame watched, with the box of what it draws */
+const watching = new Map<HTMLElement, HTMLElement>();
+/** the frame of each box */
+const frames = new WeakMap<Element, HTMLElement>();
 const seen = new WeakSet<Element>();
 const waiting = new WeakSet<Element>();
 /** the way in a frame is playing (its own token, so that a way in given up does not end a later one) */
@@ -60,19 +62,25 @@ const ins = new WeakMap<Element, object>();
 /** the head line's height where a frame stands */
 const headAt = (el: Element) => parseFloat(getComputedStyle(el).getPropertyValue('--head')) || 0;
 
-const fraction = (s: CSSStyleDeclaration, name: string) => Math.min(0.49, Math.max(0, parseFloat(s.getPropertyValue(name)) || 0));
+/** The box of what a frame draws. It stands in the frame (every form places the frame), out of the flow; it is empty,
+ * and takes nothing from the pointer or from what is read aloud. */
+const drawnIn = (el: HTMLElement) => {
+	const box = document.createElement('span');
+	box.dataset.picDrawn = '';
+	box.setAttribute('aria-hidden', 'true');
+	box.style.cssText =
+		'position: absolute; inset: calc(var(--pic-drawn-top, 0) * 100%) 0 calc(var(--pic-drawn-foot, 0) * 100%); pointer-events: none;';
+	el.append(box);
+	frames.set(box, el);
+	return box;
+};
 
 /** Some of what the frame draws shows: a box that only touches the edge already counts as intersecting, with nothing
  * of it seen. */
-const shows = (e: IntersectionObserverEntry) => {
-	if (!e.isIntersecting || e.intersectionRatio <= 0) return false;
-	const r = e.boundingClientRect;
-	const i = e.intersectionRect;
-	return i.bottom > r.top + r.height * drawn.top && i.top < r.bottom - r.height * drawn.foot;
-};
+const shows = (e: IntersectionObserverEntry) => e.isIntersecting && e.intersectionRatio > 0;
 
 /** The way in has played: every animation and transition it started in the frame (its picture and marks too) is over,
- * also when something held them (the phone menu stops them); then the frame is left as any other. */
+ * also when something held them (an open menu stops them); then the frame is left as any other. */
 const settle = (el: HTMLElement) => {
 	const mine = {};
 	ins.set(el, mine);
@@ -86,8 +94,8 @@ const settle = (el: HTMLElement) => {
 
 const report = (entries: IntersectionObserverEntry[]) => {
 	for (const e of entries) {
-		const el = e.target as HTMLElement;
-		if (!watching.has(el)) continue;
+		const el = frames.get(e.target);
+		if (!el || watching.get(el) !== e.target) continue;
 		const now = shows(e);
 		if (now) el.dataset.picLive = '';
 		else delete el.dataset.picLive;
@@ -105,71 +113,61 @@ const report = (entries: IntersectionObserverEntry[]) => {
 	}
 };
 
-const make = (el: Element) => {
-	const s = getComputedStyle(el);
-	under = parseFloat(s.getPropertyValue('--head')) || 0;
-	drawn = { top: fraction(s, '--pic-drawn-top'), foot: fraction(s, '--pic-drawn-foot') };
-	// past an edge by a hair: far under the least step of a layout (1/64 px) over the tallest frame. The first bit of a
-	// frame past the edge it was touching, and with a drawn band, the first bit of the band (coming in at the foot of the
-	// window the frame's top shows first; at the head line, its foot) — and every fiftieth of the frame besides, for a
-	// window too low to hold the band whole
-	const hair = 1e-6;
-	const steps = drawn.top || drawn.foot ? Array.from({ length: 51 }, (_, i) => i / 50) : [];
-	const threshold = [...new Set([0, hair, drawn.top + hair, drawn.foot + hair, ...steps])].sort((a, b) => a - b);
-	return new IntersectionObserver(report, { rootMargin: `${-under}px 0px 0px`, threshold });
+const make = (one: Element) => {
+	under = headAt(one);
+	// past an edge by a hair: far under the least step of a layout (1/64 px) over the tallest box, so the first bit of a
+	// box past the edge it was touching is reported
+	return new IntersectionObserver(report, { rootMargin: `${-under}px 0px 0px`, threshold: [0, 1e-6] });
 };
 
 /** After a resize: if the head line changed height, the frames are watched again under the new one. */
 const refit = () => {
-	const one = watching.values().next().value;
+	const one = watching.keys().next().value;
 	if (!watcher || !one) return;
 	if (headAt(one) === under) return;
 	const rest = watcher.takeRecords();
 	watcher.disconnect();
 	report(rest);
 	watcher = make(one);
-	for (const el of watching) watcher.observe(el);
+	for (const box of watching.values()) watcher.observe(box);
 };
 
-// The watcher is made a moment after the first frames are attached: the page says which form it shows in its own effect,
-// which runs after its frames' attachments, and the form's style has to be on when a frame is measured.
+// The watcher is made a moment after the first frames are attached, and watches them together.
 let starting = false;
 const start = () => {
 	starting = false;
-	const one = watching.values().next().value;
+	const one = watching.keys().next().value;
 	if (watcher || !one) return;
-	made = shown;
 	watcher = make(one);
 	window.addEventListener('resize', refit);
-	for (const el of watching) watcher.observe(el);
+	for (const box of watching.values()) watcher.observe(box);
 };
 
 /** The attachment of a frame: watched while a form is shown, and left alone otherwise. */
 export const frame = (el: HTMLElement) => {
 	if (!shown) return;
-	watching.add(el);
-	if (watcher && made !== shown) {
-		// another form on the same page: its style comes on with the page's effect, so the watcher is made again after it
-		watcher.disconnect();
-		watcher = undefined;
-		window.removeEventListener('resize', refit);
-	}
-	if (watcher) watcher.observe(el);
+	const box = drawnIn(el);
+	watching.set(el, box);
+	if (watcher) watcher.observe(box);
 	else if (!starting) {
 		starting = true;
 		queueMicrotask(start);
 	}
 	return () => {
 		// reports already queued: this frame's are dropped (it may be watched again at once), the others' are read now
-		const rest = watcher?.takeRecords().filter((e) => e.target !== el) ?? [];
-		watcher?.unobserve(el);
-		watching.delete(el);
-		ins.delete(el);
-		seen.delete(el);
-		waiting.delete(el);
-		delete el.dataset.picLive;
-		delete el.dataset.picWait;
-		delete el.dataset.picIn;
+		const rest = watcher?.takeRecords().filter((e) => e.target !== box) ?? [];
+		watcher?.unobserve(box);
+		box.remove();
+		// the frame's state is its own box's (a frame attached again before this let go keeps what its new box found)
+		if (watching.get(el) === box) {
+			watching.delete(el);
+			ins.delete(el);
+			seen.delete(el);
+			waiting.delete(el);
+			delete el.dataset.picLive;
+			delete el.dataset.picWait;
+			delete el.dataset.picIn;
+		}
 		if (watching.size === 0) {
 			watcher?.disconnect();
 			watcher = undefined;

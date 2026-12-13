@@ -11,6 +11,11 @@
 	border-radius: 44% 56% 54% 46% / 42% 38% 62% 58%;
 	background: var(--fill);
 	box-shadow: none;
+}
+/* the small pictures turn to another shape when their link is pointed at; the frames that breathe are shaped by the
+   breath alone (a transition of their corners would be started again at every step of it in Safari) */
+:root[data-pics='a'] [data-frame='with'],
+:root[data-pics='a'] [data-frame='next'] {
 	transition: border-radius 0.7s var(--ease);
 }
 :root[data-pics='a'] [data-frame]::after {
