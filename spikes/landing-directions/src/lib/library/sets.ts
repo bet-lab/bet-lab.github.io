@@ -193,7 +193,8 @@ export const sets: RefSet[] = [
 		],
 		sections: [
 			{ id: 'ideas-1', name: '첫 묶음' },
-			{ id: 'ideas-2', name: '둘째 묶음' }
+			{ id: 'ideas-2', name: '둘째 묶음' },
+			{ id: 'ideas-landing', name: '랜딩 완성본' }
 		]
 	}
 ];
