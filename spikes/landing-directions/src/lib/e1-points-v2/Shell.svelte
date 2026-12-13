@@ -16,12 +16,12 @@
 	let { children }: { children: Snippet } = $props();
 
 	const at = $derived(read(page.url.pathname));
-	// The query is read in the browser: the pages are written out ahead of time, without one (an effect
-	// does not run while a page is written out). It follows the address however it changes, also on a
-	// way back the router takes without a navigation — after the page has come alive, not while it does:
-	// a picture's address that already differs then is not mended. The key that once picked a way of the
-	// probability place (`prob`) picks nothing now, and is not carried on; the rest of the query is kept as it
-	// was written.
+	// The query the language links carry over (the head line's and the foot's). It is read in the browser:
+	// the pages are written out ahead of time, without one (an effect does not run while a page is written
+	// out), so the links have it once the page has come alive, and follow the address however it changes
+	// after that, also on a way back the router takes without a navigation. The key that once picked a way of
+	// the probability place (`prob`) picks nothing now, and is not carried on; the rest of the query is kept
+	// as it was written.
 	let search = $state('');
 	$effect(() => {
 		const key = (part: string) => {
