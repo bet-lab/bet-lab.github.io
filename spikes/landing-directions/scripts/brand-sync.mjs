@@ -122,7 +122,7 @@ if (!(weights[0] < LOGO_WEIGHT && LOGO_WEIGHT < weights.at(-1))) fail(`the maste
 const smallCut = sizes.map((opsz) => {
 	const gains = new Set();
 	for (const ch of GLYPHS)
-		for (const S of weights) {
+		for (const S of MASTERS_OF[ch] ?? weights) {
 			const [a, b] = [state(ch, S, opsz), state(ch, S, NORMAL)];
 			if (!a || !b) fail(`no state for ${ch} at S ${S}, opsz ${opsz}`);
 			const gain = finite(a.advance, `advance of ${ch}`) - finite(b.advance, `advance of ${ch}`);
@@ -225,6 +225,49 @@ for (const g of glyphs) {
 			fail(`${g.ch} at S ${S} does not have the commands of the masters`);
 		const off = Math.max(...nums.map((v, k) => Math.abs(finite(v, `a number of ${g.ch} at S ${S}`) - ours[k])));
 		if (!(off <= TOLERANCE)) fail(`${g.ch} drawn at S ${S} between its masters is ${off.toFixed(2)} units from the brand's own S ${S}`);
+	}
+}
+
+// The small cut has the same weights between the masters, for every size. A letter that is only
+// moved sideways there has to land, at those weights too, on its own normal-cut outline between
+// its masters (within TOLERANCE) moved by half of what the advance gained; and the data has to
+// give them (BETWEEN at least), or the copies would be checked at the masters only.
+for (const g of glyphs) {
+	if (g.small) continue;
+	for (const opsz of sizes) {
+		const given = data.glyphs[g.ch]
+			.filter((s) => s.opsz === opsz && s.corner === 100 && s.ebar === 4 && !g.weights.includes(s.S) && s.S > g.weights[0] && s.S < g.weights.at(-1))
+			.map((s) => s.S);
+		for (const S of new Set([...BETWEEN, ...given])) {
+			const s = state(g.ch, S, opsz);
+			if (!s) fail(`the path data does not draw ${g.ch} at S ${S}, opsz ${opsz}, which the small cut is held against`);
+			const ours = drawn(g, S);
+			const shift = (finite(s.advance, `advance of ${g.ch}`) - ours[0]) / 2;
+			const nums = Array.isArray(s.commands) ? s.commands.flatMap((c) => c.slice(1)) : [];
+			if (!Array.isArray(s.commands) || s.commands.map((c) => c[0]).join('') !== g.ops || nums.length !== ours.length - 1)
+				fail(`${g.ch} at S ${S}, opsz ${opsz} does not have the commands of the masters`);
+			const off = Math.max(...nums.map((v, k) => Math.abs(finite(v, `a number of ${g.ch}`) - (ours[k + 1] + (k % 2 ? 0 : shift)))));
+			if (!(off <= TOLERANCE)) fail(`${g.ch} at S ${S}, opsz ${opsz} is ${off.toFixed(2)} units from its normal cut drawn between the masters, moved sideways`);
+		}
+	}
+}
+
+// What the box and the part under it are made of: the units say the b, t and l stand from the top
+// of the box (0) to the baseline (ascender), and only the round e goes below it, by exactly what
+// the path data calls the descender — at every weight, in the normal cut and in every small size.
+// The logo file's frame is checked against the sum of the two above, so these are what make the
+// pair mean something.
+const REACHES_BELOW = ['e'];
+const REACH_TOL = 0.05;
+for (const g of glyphs) {
+	const rows = [...g.at, ...(g.small ?? []).flat()];
+	for (const nums of rows) {
+		const ys = nums.filter((_, k) => k >= 2 && k % 2 === 0);
+		const [top, bottom] = [Math.min(...ys), Math.max(...ys)];
+		if (!REACHES_BELOW.includes(g.ch) && Math.abs(bottom - ascender) > REACH_TOL) fail(`${g.ch} ends at ${bottom}, not on the baseline (${ascender})`);
+		if (REACHES_BELOW.includes(g.ch) && Math.abs(bottom - (ascender - descender)) > REACH_TOL)
+			fail(`${g.ch} reaches ${bottom} where the path data's descender puts it: ${ascender - descender}`);
+		if ('btl'.includes(g.ch) && Math.abs(top) > REACH_TOL) fail(`${g.ch} starts at ${top}, not at the top of the box (0)`);
 	}
 }
 
@@ -430,31 +473,33 @@ for (const g of glyphs) {
 // no point moves much farther than the two outlines are apart; the outline drawn part of the way
 // lies that part of the way between them; and it is a sound letter too.
 const apart = (a, b) => Math.max(reach(a, b), reach(b, a));
-for (const g of glyphs)
-	for (let i = 1; i < g.weights.length; i++) {
-		const [from, to] = [g.at[i - 1], g.at[i]];
-		const [a, b] = [trace(readDrawn(g, from)), trace(readDrawn(g, to))];
-		const gap = apart(a, b);
-		const span = `${g.ch} between S ${g.weights[i - 1]} and S ${g.weights[i]}`;
-		let move = 0;
-		for (let k = 1; k + 1 < from.length; k += 2) move = Math.max(move, Math.hypot(to[k] - from[k], to[k + 1] - from[k + 1]));
-		if (move > gap * 1.5 + TOLERANCE)
-			fail(`${span}: a point moves ${move.toFixed(1)} units where the outlines are ${gap.toFixed(1)} apart, so the two do not pair up point for point`);
-		for (const t of [0.25, 0.5, 0.75]) {
-			const mid = trace(readDrawn(g, from.map((v, k) => v + (to[k] - v) * t)));
-			const [da, db] = [apart(mid, a), apart(mid, b)];
-			if (da > gap * t * 1.25 + TOLERANCE || db > gap * (1 - t) * 1.25 + TOLERANCE)
-				fail(`${span}: the outline drawn ${t * 100}% of the way lies ${da.toFixed(1)} and ${db.toFixed(1)} units from them, not between them`);
-			const at = unsound(mid);
-			if (at) fail(`${span}: the outline drawn ${t * 100}% of the way is not a sound letter at ${at.map((v) => v.toFixed(1))}`);
-		}
+/** Two neighbouring states of one letter (numbers as in `at`): they pair up, and between them it stays a letter. */
+const pairUp = (g, from, to, span) => {
+	const [a, b] = [trace(readDrawn(g, from)), trace(readDrawn(g, to))];
+	const gap = apart(a, b);
+	let move = 0;
+	for (let k = 1; k + 1 < from.length; k += 2) move = Math.max(move, Math.hypot(to[k] - from[k], to[k + 1] - from[k + 1]));
+	if (move > gap * 1.5 + TOLERANCE)
+		fail(`${span}: a point moves ${move.toFixed(1)} units where the outlines are ${gap.toFixed(1)} apart, so the two do not pair up point for point`);
+	for (const t of [0.25, 0.5, 0.75]) {
+		const mid = trace(readDrawn(g, from.map((v, k) => v + (to[k] - v) * t)));
+		const [da, db] = [apart(mid, a), apart(mid, b)];
+		if (da > gap * t * 1.25 + TOLERANCE || db > gap * (1 - t) * 1.25 + TOLERANCE)
+			fail(`${span}: the outline drawn ${t * 100}% of the way lies ${da.toFixed(1)} and ${db.toFixed(1)} units from them, not between them`);
+		const at = unsound(mid);
+		if (at) fail(`${span}: the outline drawn ${t * 100}% of the way is not a sound letter at ${at.map((v) => v.toFixed(1))}`);
 	}
+};
+for (const g of glyphs)
+	for (let i = 1; i < g.weights.length; i++) pairUp(g, g.at[i - 1], g.at[i], `${g.ch} between S ${g.weights[i - 1]} and S ${g.weights[i]}`);
 
 // The letters the small cut redraws (SMALL_REDRAWN) are held to the same as the normal cut, at
-// every small size: each master a sound outline whose contours run the way the normal cut's do;
-// the weights between the masters landing on what the brand drew there at that size; and the sizes
-// pairing up point for point, as the weights do. The brand's own weights at that size (40, 56, 72)
-// are the second opinion, as above; a size between two small sizes is a straight line between them.
+// every small size: each master a sound outline whose contours run the way the normal cut's do,
+// and the weights, and the sizes, each pairing up point for point with a sound letter between
+// them (pairUp: the page draws between them both ways). The brand's own weights at that size
+// (40, 56, 72) would be a second opinion where they are not masters; for the e they are masters,
+// so none is left (the letter's own weights are listed in MASTERS_OF). A size between two small
+// sizes is a straight line between them, as the font draws it.
 const SMALL_NAMES = SMALL_SIZES.map((v) => `opsz ${v}`);
 for (const g of glyphs) {
 	if (!g.small) continue;
@@ -480,24 +525,12 @@ for (const g of glyphs) {
 			if (!(off <= TOLERANCE)) fail(`${g.ch} drawn at S ${S}, ${SMALL_NAMES[si]} between its masters is ${off.toFixed(2)} units from the brand's own`);
 		}
 	});
+	// the weights, at each size, and the sizes, at each weight — both ways the page draws between them
+	g.small.forEach((rows, si) => {
+		for (let i = 1; i < g.weights.length; i++) pairUp(g, rows[i - 1], rows[i], `${g.ch} at ${SMALL_NAMES[si]} between S ${g.weights[i - 1]} and S ${g.weights[i]}`);
+	});
 	g.weights.forEach((S, k) => {
-		for (let si = 1; si < g.small.length; si++) {
-			const [from, to] = [g.small[si - 1][k], g.small[si][k]];
-			const [a, b] = [trace(readDrawn(g, from)), trace(readDrawn(g, to))];
-			const gap = apart(a, b);
-			const span = `${g.ch} at S ${S} between ${SMALL_NAMES[si - 1]} and ${SMALL_NAMES[si]}`;
-			let move = 0;
-			for (let n = 1; n + 1 < from.length; n += 2) move = Math.max(move, Math.hypot(to[n] - from[n], to[n + 1] - from[n + 1]));
-			if (move > gap * 1.5 + TOLERANCE) fail(`${span}: a point moves ${move.toFixed(1)} units where the outlines are ${gap.toFixed(1)} apart, so the two do not pair up point for point`);
-			for (const t of [0.25, 0.5, 0.75]) {
-				const mid = trace(readDrawn(g, from.map((v, n) => v + (to[n] - v) * t)));
-				const [da, db] = [apart(mid, a), apart(mid, b)];
-				if (da > gap * t * 1.25 + TOLERANCE || db > gap * (1 - t) * 1.25 + TOLERANCE)
-					fail(`${span}: the outline drawn ${t * 100}% of the way lies ${da.toFixed(1)} and ${db.toFixed(1)} units from them, not between them`);
-				const at = unsound(mid);
-				if (at) fail(`${span}: the outline drawn ${t * 100}% of the way is not a sound letter at ${at.map((v) => v.toFixed(1))}`);
-			}
-		}
+		for (let si = 1; si < g.small.length; si++) pairUp(g, g.small[si - 1][k], g.small[si][k], `${g.ch} at S ${S} between ${SMALL_NAMES[si - 1]} and ${SMALL_NAMES[si]}`);
 	});
 }
 
