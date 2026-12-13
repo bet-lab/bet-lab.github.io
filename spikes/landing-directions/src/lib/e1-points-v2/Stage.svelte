@@ -14,7 +14,7 @@
 	import { MediaQuery } from 'svelte/reactivity';
 	import { t } from '#lib/site/copy.js';
 	import { topics } from '#lib/site/topics.js';
-	import { getSite, media, still, stillCrop, stillRect, stillSlack } from './context.js';
+	import { getSite, media, still, stillCrop, stillRect, stillSlack, stillY } from './context.js';
 	import { say } from './copy.js';
 	import Doors from './Doors.svelte';
 	import { clearing, CLEAR, linesOf } from './engine/clear.js';
@@ -314,7 +314,11 @@
 			eng.resize(w, h);
 			full = { x: 0, y: 0, w, h };
 			const o = pin.getBoundingClientRect();
+			// the words where they rest: the rise a frame may be giving them is left out
+			const rises = words.map((el) => el.style.transform);
+			for (const el of words) el.style.transform = 'none';
 			wordRects = words.map((el) => within(el, o));
+			words.forEach((el, i) => (el.style.transform = rises[i]));
 			doorRects = pics.map((el) => within(el, o));
 			openRect = within(open, o);
 			railY = within(rail, o).y;
@@ -558,8 +562,10 @@
 		{#each topics as topic (topic.id)}
 			<section class="p-place">
 				<!-- its size is known before it loads, so the page has its final shape from the start -->
+				<!-- cut, where the frame is low, about where the place's subject is (a chart near the still's top) -->
 				<img
 					src={still(topic.id, phone ? 'tall' : 'wide')}
+					style:object-position={stillY(topic.id)}
 					alt={say.scenes[topic.id][lang]}
 					width={phone ? 780 : 1920}
 					height={phone ? 1486 : 1056}

@@ -48,12 +48,17 @@ export type Span = readonly [number, number];
  *  is cropped to keep its chart whole where the frame allows, and where it does not, its far end (the futures)
  *  before its start, whatever the frame's shape. Such a place has a view of its own at the head of its page
  *  (places.ts `head`), and stills of its own there. */
-const CHARTS: Partial<Record<TopicId, { stage: Span; head: Span }>> = {
-	probabilistic: { stage: [0.087, 0.913], head: [0.425, 0.959] }
+const CHARTS: Partial<Record<TopicId, { stage: Span; head: Span; top: number }>> = {
+	// (the chart stands in the upper third of the stills: 0.11–0.33 of a wide one's height, 0.09–0.24 of a tall one's)
+	probabilistic: { stage: [0.087, 0.913], head: [0.425, 0.959], top: 0.1 }
 };
 
 /** The span of the chart in a wide still of a place, if it holds one. */
 export const spanOf = (id: TopicId, head = false): Span | undefined => CHARTS[id]?.[head ? 'head' : 'stage'];
+
+/** Where a still of a place (wide or tall) is cut when a frame takes less of its height (an object-position): about
+ *  its middle, or near its top where its chart stands there — so that a low frame keeps the chart whole. */
+export const stillY = (id: TopicId) => `50% ${(CHARTS[id]?.top ?? 0.5) * 100}%`;
 
 /**
  * The still picture of an area's place: the small upright one, the wide one, the tall one. `head`: the one for the
