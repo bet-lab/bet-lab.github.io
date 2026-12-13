@@ -23,6 +23,13 @@ let open = 0;
  * been seen of them, alone. */
 const shown = $derived(picOf());
 
+/** The frames' styles worked out once while nothing eases (`data-pics-still`), then easing as before: what a frame
+ *  shows then is where it stands, and nothing goes on from what it showed before. */
+const stand = (root: HTMLElement) => {
+	root.getBoundingClientRect();
+	delete root.dataset.picsStill;
+};
+
 /** Called by each People page: while it is open, the document says which form its frames take. */
 export const usePics = () => {
 	$effect(() => {
@@ -38,14 +45,14 @@ export const usePics = () => {
 		// the engine knows the properties the forms register (frame.css), so a form may move by them (c's dots grow by
 		// them on the way in; an engine without registration would step them, so there it comes in by its opacity)
 		if (getComputedStyle(root).getPropertyValue('--pic-drawn-top').trim()) root.dataset.picsRegistered = '';
-		if (turn) {
-			root.getBoundingClientRect();
-			delete root.dataset.picsStill;
-		}
+		if (turn) stand(root);
 		return () => {
 			if (--open > 0) return;
+			// and when no form is shown any more, the frames left take the page's own look at once, as it was
+			root.dataset.picsStill = '';
 			delete root.dataset.pics;
 			delete root.dataset.picsRegistered;
+			stand(root);
 		};
 	});
 };

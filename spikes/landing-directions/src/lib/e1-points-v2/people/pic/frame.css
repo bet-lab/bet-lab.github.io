@@ -84,8 +84,9 @@
 	view-transition-name: none !important;
 }
 
-/* The moment a form is shown, or another takes its place, the frames already drawn take its look at once: nothing they
-   draw eases into it from the look they had (pic.svelte.ts lays this on the root for that moment alone). */
+/* The moment a form is shown, another takes its place or none is shown any more, the frames already drawn take the look
+   they are to have at once: nothing they draw eases into it from the look they had (pic.svelte.ts lays this on the root
+   for that moment alone). */
 :root[data-pics-still] [data-frame],
 :root[data-pics-still] [data-frame] *,
 :root[data-pics-still] [data-frame]::before,

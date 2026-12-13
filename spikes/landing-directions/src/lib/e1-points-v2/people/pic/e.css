@@ -91,10 +91,12 @@
 	opacity: 1;
 }
 /* A card of the list lies a little past its box: turned (at most 1.6°, so by under 1.8% of its width at the sides and
-   1.4% at the top) or, pointed at, lifted 4px. The name's link, which the whole card answers to, reaches as far, and
-   the same askew or straightened, so that wherever the print shows a click on it opens the member's page. */
+   1.4% at the top) or, pointed at, lifted 4px — and pointed at while it comes in, lifted while still a little turned and
+   grown past its size, by up to 4px and 0.3% of its width at the top. The name's link, which the whole card answers to,
+   reaches as far, and the same askew or straightened, so that wherever the print shows a click on it opens the
+   member's page. */
 :root[data-pics='e'] [data-member] [data-name] a::after {
-	margin: calc(-1 * max(4px, 1.4%)) -1.8% 0;
+	margin: calc(-1 * max(4px + 0.5%, 1.5%)) -2% 0;
 }
 /* An engine without container units (Safari before 16) sizes a card of the list by what it holds: there the picture
    stays in the flow, as in the frame as it is, so that it counts towards the card's width the same; it stands where it
