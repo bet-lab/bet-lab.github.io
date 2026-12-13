@@ -6,6 +6,7 @@
 	import type { Topic } from '#lib/site/topics.js';
 	import { getSite, media, spanOf, still, WIDE } from './context.js';
 	import { say } from './copy.js';
+	import { clearing, linesOf } from './engine/clear.js';
 	import { Points, watchRatio } from './engine/engine.js';
 	import { GRAIN } from './engine/grain.js';
 	import { placeOf, type Pose } from './engine/places.js';
@@ -50,7 +51,11 @@
 					if (!ctl.signal.aborted) stop?.();
 				}
 			);
+			const at = def.head?.[kind] ?? def.work[kind];
 			let text = { x: 0, y: 0, w: 0, h: 0 }, headH = 64;
+			// a chart beside the words keeps clear of their lines and stays whole in the window (clear.ts) — the
+			// still is cropped on its own (below), so the view moves as far as that needs either way
+			let settled: Pick<Pose, 'back' | 'nudge' | 'drop'> = {};
 			const size = () => {
 				const w = hero.clientWidth, h = hero.clientHeight;
 				if (!w || !h) return;
@@ -58,6 +63,11 @@
 				const o = hero.getBoundingClientRect(), r = words.getBoundingClientRect();
 				text = { x: r.left - o.left, y: r.top - o.top, w: r.width, h: r.height };
 				headH = parseFloat(getComputedStyle(hero).getPropertyValue('--head')) || 64;
+				const chart = def.clear?.head;
+				if (chart && kind === 'wide') {
+					const { back, nudge, drop } = clearing(def, eng.plateOf(topic.id), kind, { x: 0, y: 0, w, h }, at, chart, linesOf(words, o), headH, [Infinity, Infinity]);
+					settled = { back, nudge, drop };
+				}
 			};
 			const ro = new ResizeObserver(size);
 			ro.observe(hero);
@@ -102,11 +112,10 @@
 				since += dt;
 				cx += (mx - cx) * (1 - Math.exp(-dt * 3));
 				cy += (my - cy) * (1 - Math.exp(-dt * 3));
-				const w = def.head?.[kind] ?? def.work[kind];
 				// the head line stays at the top of the window while the picture leaves under it: the dots
 				// dim where the line is now
 				const gone = Math.max(0, -hero.getBoundingClientRect().top);
-				const pose: Pose = { ...w, cam: [w.cam[0] + cx * 0.05, w.cam[1] - cy * 0.012, w.cam[2]] };
+				const pose: Pose = { ...at, ...settled, cam: [at.cam[0] + cx * 0.05, at.cam[1] - cy * 0.012, at.cam[2]] };
 				eng.render(
 					[
 						{

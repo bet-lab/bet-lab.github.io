@@ -1,6 +1,7 @@
 // The five places of the site, one for each research area: which plate each stands on, how the
 // camera looks at it, and which dots work there.
 import type { TopicId } from '#lib/site/topics.js';
+import type { Chart } from './clear.js';
 import { EYE, mulberry32, type Cloud, type Win } from './cloud.js';
 import type { FlowData } from './gl.js';
 import { facade, facadeTall, hall, plaza, type Lattice } from './windows.js';
@@ -23,8 +24,9 @@ export type Pose = {
 	 *  how fully that holds (a pose on its way from one without it) */
 	keep?: [number, number, number];
 	hold?: number;
-	/** how much further the picture draws back about the same corner (a window too low for the chart), and the px
-	 *  the view moves right after that, and down, so that a chart keeps clear of the words beside it (Stage) */
+	/** how much further the picture draws back about the same corner, and the px the view moves sideways after
+	 *  that (right is more), and down, so that a chart keeps clear of the words beside it and its far end stays in
+	 *  the window (clear.ts) */
 	back?: number;
 	nudge?: number;
 	drop?: number;
@@ -66,9 +68,9 @@ export type Place = {
 	build: (cloud: Cloud, kind: Kind, w: { wins: Win[]; net?: Net }, look: Look, head: boolean) => FlowData;
 	/** a film whose moving light the place's dots carry (its name without the ending) */
 	video?: string;
-	/** the stage's chart, where it has one that must keep clear of the place's words: its left edge on the plate
-	 *  (work.ts chartLeft), and the v of its foot */
-	clear?: { left: (v0: number, v1: number) => number; base: number };
+	/** where the place has a chart that must keep clear of its words and stay whole in the window (clear.ts): the
+	 *  stage's chart, and the one at the head of the area's page */
+	clear?: { work: Chart; head: Chart };
 };
 
 const still: Pose = { cam: [0, 0, 0], shift: [0, 0], focus: 5.7, aperture: 0.018 };
@@ -134,7 +136,7 @@ export const places: Place[] = [
 		},
 		band: [0.56, 0.36],
 		windows: (tall) => ({ wins: lattice(tall ? facadeTall : facade, 11) }),
-		clear: { left: chartLeft(CHART.wide), base: CHART.wide.base },
+		clear: { work: { left: chartLeft(CHART.wide), base: CHART.wide.base }, head: { left: chartLeft(CHART.headWide), base: CHART.headWide.base } },
 		build: (cloud, _kind, w, look, head) => {
 			const tall = cloud.aspect < 1;
 			return outlook(cloud, w.wins, 23, head ? (tall ? CHART.headTall : CHART.headWide) : tall ? CHART.tall : CHART.wide, look);

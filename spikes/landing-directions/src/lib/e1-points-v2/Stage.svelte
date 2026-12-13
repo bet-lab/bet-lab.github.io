@@ -17,6 +17,7 @@
 	import { getSite, media, still, stillCrop, stillRect, stillSlack } from './context.js';
 	import { say } from './copy.js';
 	import Doors from './Doors.svelte';
+	import { clearing, CLEAR, linesOf } from './engine/clear.js';
 	import { DRAWN, frameOf, IDLE, Points, watchRatio, type View } from './engine/engine.js';
 	import type { Rect } from './engine/gl.js';
 	import { GRAIN } from './engine/grain.js';
@@ -42,8 +43,6 @@
 	const EARLY = 0.2;
 	/** how far the camera travels sideways between two places */
 	const PAN = 2.6;
-	/** how far (px) the first place's chart keeps from its words: beside a line, and over and under it */
-	const CLEAR: [number, number] = [24, 16];
 	/** where in a place's stretch its words come in (from, full), and by when its view has come from the
 	 *  photograph's into its own */
 	const WORDS: [number, number] = [0.24, 0.38], ARRIVE = 0.42;
@@ -262,85 +261,25 @@
 			const r = el.getBoundingClientRect();
 			return { x: r.left - o.left, y: r.top - o.top, w: r.width, h: r.height };
 		};
-		/** the words as they are laid out, a box for each line of each of their texts */
-		const linesOf = (el: HTMLElement, o: DOMRect): Rect[] => {
-			const out: Rect[] = [];
-			const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
-			const range = document.createRange();
-			for (let n = walk.nextNode(); n; n = walk.nextNode()) {
-				if (!n.textContent?.trim()) continue;
-				range.selectNodeContents(n);
-				for (const r of range.getClientRects()) if (r.width > 1 && r.height > 1) out.push({ x: r.left - o.left, y: r.top - o.top, w: r.width, h: r.height });
-			}
-			return out;
-		};
 		/** the view of a place a share u into its stretch (before it pans on to the next) */
 		const viewOf = (def: ReturnType<typeof placeOf>, u: number) => {
 			const k = clamp01(u / ARRIVE);
 			return mixPose(def.arrive, def.work[kind], k * k * (3 - 2 * k));
 		};
-		/** The first place's chart against its words, line by line (a place whose chart must keep clear of them).
-		 *  `nudge`: how far its view moves right — where the window is narrower than the view was made for, the chart
-		 *  (in the middle of it) comes over them — no further than the chart's far end stays in, the picture still
-		 *  reaches the left edge, and its still can follow. `drop`: where that is not enough (a tall window, or a low
-		 *  one), how far the view then comes down, so that the chart passes under the words — no further than its
-		 *  foot stays in. `recede`, `far`: where neither is enough (a window too low for the chart), how much further
-		 *  the picture draws back (below). `from`: where in its stretch the words come in — once the chart, on its
-		 *  way into place, keeps clear of them by half as much as it will in place, wherever they are in their rise. */
+		/** The first place's chart against its words, line by line (clear.ts, which settles its view: a place whose
+		 *  chart must keep clear of them and stay whole in the window). The view moves right no further than its
+		 *  still can follow (`far` where it goes past that). `from`: where in its stretch the words come in — once
+		 *  the chart, on its way into place, keeps clear of them by half as much as it will in place, wherever they
+		 *  are in their rise. */
 		const clearOf = (o: DOMRect) => {
-			const def = placeOf(ids[0]), chart = def.clear, pose = def.work.wide;
+			const def = placeOf(ids[0]), chart = def.clear?.work, pose = def.work.wide;
 			if (!chart || kind !== 'wide') return { recede: 1, far: false, nudge: 0, drop: 0, from: WORDS[0] };
-			const plate = eng.plateOf(ids[0]);
 			// where the lines stand once the words have risen into place
 			const rise = words[0].style.transform;
 			words[0].style.transform = 'none';
 			const lines = linesOf(words[0], o);
 			words[0].style.transform = rise;
-			const photo = (p: Pose) => frameOf(def, plate, kind, full, p).photo;
-			/** in a view: the least distance from a line's end to the chart beside it — `low`: px the lines may stand
-			 *  below where they rest; `bx`, `by`: px any point of the chart may be, sideways and up or down, from where
-			 *  this view puts it */
-			const gap = (p: Pose, low = 0, bx = 0, by = 0) => {
-				const f = photo(p);
-				let g = Infinity;
-				for (const l of lines) {
-					const u = chart.left((l.y - CLEAR[1] - by - f.y) / f.h, (l.y + l.h + low + CLEAR[1] + by - f.y) / f.h);
-					if (u < Infinity) g = Math.min(g, f.x + u * f.w - bx - l.x - l.w);
-				}
-				return g;
-			};
-			const f = photo(pose), end = f.x + (pose.keep?.[1] ?? 1) * f.w;
-			let nudge = Math.max(0, Math.min(CLEAR[0] - gap(pose), full.w * 0.985 - end, -f.x, stillSlack(ids[0], full)));
-			// the least drop (2 px steps) that clears them, else the one that comes closest
-			const most = full.h - CLEAR[0] - (f.y + chart.base * f.h);
-			let drop = 0, best = -Infinity;
-			for (let d = 0; d <= most; d += 2) {
-				const g = gap({ ...pose, nudge, drop: d });
-				if (g > best) [best, drop] = [g, d];
-				if (g >= CLEAR[0]) break;
-			}
-			// a window too low for the chart: where that still leaves it over the words, or its top under the head
-			// line, the picture draws back further about the chart's upper left corner (as on a narrow window) by the
-			// least that lets it stand between the head line and 24 px above the bottom and keep clear of the words,
-			// moving right and down as far as that needs, past what the still's crop can follow (`far`: the still
-			// then moves and draws back with the dots; the picture's edges may show)
-			const topOf = (q: Rect) => q.y + (pose.keep?.[2] ?? 0) * q.h;
-			let recede = 1, far = false;
-			if (best < CLEAR[0] || topOf(photo({ ...pose, nudge, drop })) < headH) {
-				search: for (let b = 100; b >= 60; b--) {
-					const q = photo({ ...pose, back: b / 100 });
-					const lo = Math.max(0, Math.ceil(headH - topOf(q)));
-					const hi = full.h - CLEAR[0] - (q.y + chart.base * q.h);
-					const room = full.w * 0.985 - (q.x + (pose.keep?.[1] ?? 1) * q.w);
-					for (let d = lo; d <= hi; d += 2) {
-						const n = Math.max(0, CLEAR[0] - gap({ ...pose, back: b / 100, drop: d }));
-						if (n <= room) {
-							[recede, nudge, drop, far] = [b / 100, n, d, true];
-							break search;
-						}
-					}
-				}
-			}
+			const { photo, gap, back: recede, nudge, drop, far } = clearing(def, eng.plateOf(ids[0]), kind, full, pose, chart, lines, headH, [0, stillSlack(ids[0], full)]);
 			const settled = { ...pose, back: recede, nudge, drop };
 			const want = Math.min(CLEAR[0], gap(settled, RISE)) / 2;
 			/** the view a share u into the stretch */

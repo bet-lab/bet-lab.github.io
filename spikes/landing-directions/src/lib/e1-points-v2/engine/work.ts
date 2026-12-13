@@ -138,7 +138,8 @@ const valueAt = (ys: number[], s: number) => {
  *  or one of the futures runs through it (Infinity where none does). An approximation: each is taken as a line
  *  through 97 points of it, with the same functions that place its dots, and clipped to the band, so that a band
  *  which grazes a turn between two of those points finds it all but the chord's sag; u is where a dot's middle
- *  is — the dots' size and the running dots' Bézier pieces are left to the margin the caller gives the band. */
+ *  is — the dots' size (clear.ts `REACH`) and the running dots' Bézier pieces are left to the margin the caller
+ *  gives the band. */
 export function chartLeft(o: ChartSpec): (v0: number, v1: number) => number {
 	const xn = (o.un - o.u0) / (o.u1 - o.u0), now = pastAt(1);
 	const at = (x: number, y: number): [number, number] => [o.u0 + x * (o.u1 - o.u0), o.base - y * (o.base - o.top)];
