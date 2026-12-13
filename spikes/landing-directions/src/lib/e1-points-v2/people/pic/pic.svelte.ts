@@ -48,9 +48,10 @@ export const usePics = () => {
 // the same in all four places (`--pic-drawn-top`, `--pic-drawn-foot`). The box is the drawn part itself, so its edges
 // are reported as they cross the window's, also in a window too low to hold the frame.
 //
-// While a menu or a panel of the head line is open, what moves rests (frame.css), and no frame is seen for the first
-// time: one that shows then is kept as it was, and when the last of them closes the frames are watched again, so that
-// what shows at that moment comes in and what has gone by waits.
+// While a menu or a panel of the head line is open, what moves rests (frame.css holds the keyframes; what a pointer had
+// set going, a transition, is held here), and no frame is seen for the first time: one that shows then is kept as it
+// was, and when the last of them closes the frames are watched again — what was queued while it was open is dropped,
+// what shows at that moment comes in, and what has gone by waits.
 let watcher: IntersectionObserver | undefined;
 /** the head line's height the watcher was made for */
 let under = 0;
@@ -99,17 +100,32 @@ const settle = (el: HTMLElement) => {
 /** the menus and panels that lie over the page while they are open (each is in the document only then) */
 const covers = '#e1v2-menu, #e1v2-research, #e1v2-publications, #e1v2-software, #e1v2-contact';
 const covered = () => document.querySelector(covers) !== null;
-/** waits, while a first sight is held, for the covers to be gone */
-let held: MutationObserver | undefined;
-const hold = () => {
-	if (held) return;
-	held = new MutationObserver(() => {
-		if (covered()) return;
-		held?.disconnect();
-		held = undefined;
+/** watches, while frames are watched, for one of them to open or the last to close */
+let cover: MutationObserver | undefined;
+let over = false;
+/** a frame's transitions held (or let go) */
+const holdIn = (el: Element, on: boolean) => {
+	for (const a of el.getAnimations({ subtree: true }))
+		if (a instanceof CSSTransition) {
+			if (on) a.pause();
+			else if (a.playState === 'paused') a.play();
+		}
+};
+/** one that starts while a cover is open (the pointer losing a card to the dark ground the panel lays) is held too */
+const holdNew = (e: Event) => {
+	const el = e.target instanceof Element ? e.target.closest('[data-frame]') : null;
+	if (el instanceof HTMLElement && watching.has(el)) holdIn(el, true);
+};
+const turnOver = () => {
+	const now = covered();
+	if (now === over) return;
+	over = now;
+	for (const el of watching.keys()) holdIn(el, now);
+	if (now) document.addEventListener('transitionrun', holdNew, true);
+	else {
+		document.removeEventListener('transitionrun', holdNew, true);
 		rewatch();
-	});
-	held.observe(document.body, { childList: true, subtree: true });
+	}
 };
 
 const report = (entries: IntersectionObserverEntry[]) => {
@@ -126,10 +142,7 @@ const report = (entries: IntersectionObserverEntry[]) => {
 			el.dataset.picWait = '';
 			continue;
 		}
-		if (covered()) {
-			hold();
-			continue;
-		}
+		if (covered()) continue;
 		seen.add(el);
 		if (!waiting.has(el)) continue;
 		delete el.dataset.picWait;
@@ -173,7 +186,11 @@ const start = () => {
 	if (watcher || !one) return;
 	watcher = make(one);
 	window.addEventListener('resize', refit);
+	over = false;
+	cover = new MutationObserver(turnOver);
+	cover.observe(document.body, { childList: true, subtree: true });
 	for (const box of watching.values()) watcher.observe(box);
+	if (covered()) turnOver();
 };
 
 /** The attachment of a frame: watched while a form is shown, and left alone otherwise. */
@@ -204,8 +221,10 @@ export const frame = (el: HTMLElement) => {
 		if (watching.size === 0) {
 			watcher?.disconnect();
 			watcher = undefined;
-			held?.disconnect();
-			held = undefined;
+			cover?.disconnect();
+			cover = undefined;
+			over = false;
+			document.removeEventListener('transitionrun', holdNew, true);
 			window.removeEventListener('resize', refit);
 		}
 		report(rest);
