@@ -85,6 +85,8 @@ export function clearing(def: Place, plate: Plate, kind: Kind, full: Rect, pose:
 			const lo = Math.max(0, Math.ceil(head - topOf(q)));
 			const hi = full.h - CLEAR[0] - (q.y + chart.base * q.h);
 			const space = full.w * IN - endOf(q);
+			// a scale whose far end is out by more than the view may move left has no place (no move fits)
+			if (space < -follow[0]) continue;
 			for (let d = lo; d <= hi; d += 2) {
 				// the least move that clears the words (right), or brings the far end in (left, as far as `follow`
 				// allows) — which only does where the words are far enough to its left
