@@ -136,8 +136,21 @@ const outside = (v: DOMRectReadOnly, p: DOMRectReadOnly) => {
 
 // What a frame draws, for the panel's test: its box as it stands on the screen — the box's own sides and corners (frame.css
 // gives it the frame's rounding, b the ring's disc), turned and sized as the frame and the box are (e's print is tilted);
-// and within them, where a form draws nothing past an oval (c's edge fades out to none), that oval.
-type Drawn = { cx: number; cy: number; cos: number; sin: number; s: number; w: number; h: number; r: number[]; o?: number[] };
+// and within them, where a form draws nothing past an oval (c's edge fades out to none), that oval. A form that draws
+// only dots round a disc in its box (b's ring) gives them, and then what it draws is those circles alone.
+type Circle = [x: number, y: number, r: number];
+type Drawn = {
+	cx: number;
+	cy: number;
+	cos: number;
+	sin: number;
+	s: number;
+	w: number;
+	h: number;
+	r: number[];
+	o?: number[];
+	dots?: Circle[];
+};
 
 const numberIn = (v: string) => {
 	const n = parseFloat(v);
@@ -170,6 +183,42 @@ const reaches = (o: number[], l: number, r: number, t: number, b: number) => {
 	const x = Math.min(Math.max(o[0], l), r);
 	const y = Math.min(Math.max(o[1], t), b);
 	return ((x - o[0]) / o[2]) ** 2 + ((y - o[1]) / o[3]) ** 2 < 1;
+};
+
+/** The dots a form draws round a disc, and the disc, on the screen. The form says where they stand in shares of its box's
+ * half width (the box being the ring's square, sized with the ring) about the box's middle: `--pic-drawn-dots` so many dots
+ * evenly round from the right, at a distance, of a radius, then after a slash more dots, each an angle (degrees, the way
+ * the page turns, from the right), a distance and a radius; `--pic-drawn-disc` the disc's radius. The dots turn as the
+ * frame's `::after` (the ring) does; the disc is as large as the frame's `::before` stands against the ring, or will stand
+ * when its way in has played (it grows in). None when the form gives no dots. */
+const dotsOf = (el: HTMLElement, bs: CSSStyleDeclaration, at: DOMRectReadOnly): Circle[] | undefined => {
+	const [even = '', more = ''] = bs.getPropertyValue('--pic-drawn-dots').split('/');
+	const nums = (q: string) => q.trim().split(/\s+/).map(Number);
+	const [n, d, r] = nums(even);
+	if (!(n >= 1 && d >= 0 && r > 0)) return undefined;
+	const marks = more.split(',').map(nums).filter((m) => m.length === 3 && m.every(Number.isFinite));
+	const ring = getComputedStyle(el, '::after');
+	const turn = degreesOf(ring.rotate);
+	const half = at.width / 2;
+	const cx = at.left + half;
+	const cy = at.top + at.height / 2;
+	const dot = (deg: number, dist: number, rad: number): Circle => {
+		const a = ((deg + turn) * Math.PI) / 180;
+		return [cx + Math.cos(a) * dist * half, cy + Math.sin(a) * dist * half, rad * half];
+	};
+	const all = [...Array.from({ length: n }, (_, i) => dot((360 / n) * i, d, r)), ...marks.map(([a, q, w]) => dot(a, q, w))];
+	const disc = numberIn(bs.getPropertyValue('--pic-drawn-disc'));
+	if (disc > 0) {
+		const grown = Math.max(sizeOf(getComputedStyle(el, '::before')), 1);
+		all.push([cx, cy, (disc * half * grown) / sizeOf(ring)]);
+	}
+	return all;
+};
+/** does a circle on the screen reach into a rectangle: the point of the rectangle nearest its middle says */
+const circleMeets = ([x, y, r]: Circle, q: Rect) => {
+	const px = Math.min(Math.max(x, q.l), q.r);
+	const py = Math.min(Math.max(y, q.t), q.b);
+	return (px - x) ** 2 + (py - y) ** 2 < r * r;
 };
 
 /** the upright bounds a shape fills on the screen */
@@ -213,6 +262,8 @@ const drawnOf = (el: HTMLElement, box: Element, at: DOMRectReadOnly): [Drawn, Dr
 	const corners = r.map((v) => v * f);
 	const oval = ovalOf(bs.getPropertyValue('--pic-drawn-oval'), w, h);
 	const now = shapeAt(cx, cy, w, h, corners, deg, s, oval);
+	// (a form that draws dots does not turn or size its frame or box: the ring turns inside)
+	now.dots = deg === 0 && s === 1 ? dotsOf(el, bs, at) : undefined;
 	if (el.dataset.picIn === undefined) return [now];
 	const restDeg = degreesOf(fs.getPropertyValue('--pic-turn')) + own;
 	const restSize = sizeOf(bs);
@@ -293,6 +344,7 @@ const gap = (a: Point[], b: Point[]) => {
 
 /** does a piece of a rectangle on the screen lie inside what the frame draws */
 const meets = (d: Drawn, q: Rect) => {
+	if (d.dots) return d.dots.some((c) => circleMeets(c, q));
 	if (Math.abs(d.sin) < 1e-6 && d.cos > 0)
 		return meetsUpright(d, (q.l - d.cx) / d.s, (q.r - d.cx) / d.s, (q.t - d.cy) / d.s, (q.b - d.cy) / d.s);
 	// turned (only by a few degrees): the rectangle in the box's own measure is turned the other way, and the box is taken
