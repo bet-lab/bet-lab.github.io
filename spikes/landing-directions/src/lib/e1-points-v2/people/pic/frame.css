@@ -2,6 +2,18 @@
    row, a member written with in that list, the member before or after), so that frames side by side do not move
    together; `--fill` is the face of a frame without a picture, one step lighter than the night, as the frame has always
    had. The four places: data-frame = card · head · with · next. */
+/* the part of a frame its form draws, as fractions of its height cut from the top and from the foot (pic.svelte.ts lays
+   the box it watches over that part): registered, so that a form changing it can move it with what it draws */
+@property --pic-drawn-top {
+	syntax: '<number>';
+	inherits: true;
+	initial-value: 0;
+}
+@property --pic-drawn-foot {
+	syntax: '<number>';
+	inherits: true;
+	initial-value: 0;
+}
 :root[data-pics] [data-frame] {
 	--k: 0;
 	--fill: linear-gradient(180deg, rgb(235 230 220 / 0.05), rgb(235 230 220 / 0) 72%), #0e1722;

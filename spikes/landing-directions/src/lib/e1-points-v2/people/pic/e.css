@@ -126,6 +126,28 @@
 	:root[data-pics='e'] [data-frame][data-pic-in] {
 		animation: pic-e-in 0.9s cubic-bezier(0.3, 1.25, 0.5, 1) calc(var(--k) * 90ms) backwards;
 	}
+	/* held askew while it waits, the print will stand straight and lifted once in where the keyboard (or the pointer,
+	   below) is on it: the box watched (pic.svelte.ts) stands there already */
+	:root[data-pics='e'] [data-member]:has(a:focus-visible) [data-frame][data-pic-wait] > [data-pic-drawn],
+	:root[data-pics='e'] a:focus-visible > [data-frame][data-pic-wait] > [data-pic-drawn] {
+		rotate: calc(var(--tilt) * -1);
+		translate: 0 -4px;
+	}
+	:root[data-pics='e'] a:focus-visible > [data-frame='with'][data-pic-wait] > [data-pic-drawn],
+	:root[data-pics='e'] a:focus-visible > [data-frame='next'][data-pic-wait] > [data-pic-drawn] {
+		translate: 0 -2px;
+	}
+}
+@media (prefers-reduced-motion: no-preference) and (hover: hover) {
+	:root[data-pics='e'] [data-member]:hover [data-frame][data-pic-wait] > [data-pic-drawn],
+	:root[data-pics='e'] a:hover > [data-frame][data-pic-wait] > [data-pic-drawn] {
+		rotate: calc(var(--tilt) * -1);
+		translate: 0 -4px;
+	}
+	:root[data-pics='e'] a:hover > [data-frame='with'][data-pic-wait] > [data-pic-drawn],
+	:root[data-pics='e'] a:hover > [data-frame='next'][data-pic-wait] > [data-pic-drawn] {
+		translate: 0 -2px;
+	}
 }
 @media (prefers-reduced-motion: reduce) {
 	:root[data-pics='e'] [data-frame] {
