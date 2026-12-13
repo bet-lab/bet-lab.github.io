@@ -47,6 +47,10 @@ export const usePics = () => {
 // form leaves an empty band at the top or the foot (b's ring stands low) and says so as fractions of the frame's height,
 // the same in all four places (`--pic-drawn-top`, `--pic-drawn-foot`). The box is the drawn part itself, so its edges
 // are reported as they cross the window's, also in a window too low to hold the frame.
+//
+// While a menu or a panel of the head line is open, what moves rests (frame.css), and no frame is seen for the first
+// time: one that shows then is kept as it was, and when the last of them closes the frames are watched again, so that
+// what shows at that moment comes in and what has gone by waits.
 let watcher: IntersectionObserver | undefined;
 /** the head line's height the watcher was made for */
 let under = 0;
@@ -92,7 +96,24 @@ const settle = (el: HTMLElement) => {
 	});
 };
 
+/** the menus and panels that lie over the page while they are open (each is in the document only then) */
+const covers = '#e1v2-menu, #e1v2-research, #e1v2-publications, #e1v2-software, #e1v2-contact';
+const covered = () => document.querySelector(covers) !== null;
+/** waits, while a first sight is held, for the covers to be gone */
+let held: MutationObserver | undefined;
+const hold = () => {
+	if (held) return;
+	held = new MutationObserver(() => {
+		if (covered()) return;
+		held?.disconnect();
+		held = undefined;
+		rewatch();
+	});
+	held.observe(document.body, { childList: true, subtree: true });
+};
+
 const report = (entries: IntersectionObserverEntry[]) => {
+	const came: HTMLElement[] = [];
 	for (const e of entries) {
 		const el = frames.get(e.target);
 		if (!el || watching.get(el) !== e.target) continue;
@@ -105,12 +126,18 @@ const report = (entries: IntersectionObserverEntry[]) => {
 			el.dataset.picWait = '';
 			continue;
 		}
+		if (covered()) {
+			hold();
+			continue;
+		}
 		seen.add(el);
 		if (!waiting.has(el)) continue;
 		delete el.dataset.picWait;
 		el.dataset.picIn = '';
-		settle(el);
+		came.push(el);
 	}
+	// the ways in are read when every frame of the report is marked: the page's style is worked out once for them all
+	for (const el of came) settle(el);
 };
 
 const make = (one: Element) => {
@@ -120,17 +147,22 @@ const make = (one: Element) => {
 	return new IntersectionObserver(report, { rootMargin: `${-under}px 0px 0px`, threshold: [0, 1e-6] });
 };
 
-/** After a resize: if the head line changed height, the frames are watched again under the new one. Reports already
- * queued were measured under the old line: they are dropped, and the new watcher's first reports say where every frame
- * is now. */
-const refit = () => {
+/** The frames are watched again: reports already queued are dropped, and the new watcher's first reports say where
+ * every frame is now. */
+const rewatch = () => {
 	const one = watching.keys().next().value;
 	if (!watcher || !one) return;
-	if (headAt(one) === under) return;
 	watcher.takeRecords();
 	watcher.disconnect();
 	watcher = make(one);
 	for (const box of watching.values()) watcher.observe(box);
+};
+
+/** After a resize: if the head line changed height, the frames are watched again under the new one (what was queued
+ * was measured under the old line). */
+const refit = () => {
+	const one = watching.keys().next().value;
+	if (watcher && one && headAt(one) !== under) rewatch();
 };
 
 // The watcher is made a moment after the first frames are attached, and watches them together.
@@ -172,6 +204,8 @@ export const frame = (el: HTMLElement) => {
 		if (watching.size === 0) {
 			watcher?.disconnect();
 			watcher = undefined;
+			held?.disconnect();
+			held = undefined;
 			window.removeEventListener('resize', refit);
 		}
 		report(rest);
