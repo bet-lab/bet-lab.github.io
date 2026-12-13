@@ -81,6 +81,8 @@ try {
 	fail(`${pathsFile} is not JSON`);
 }
 const [upm, ascender] = [positive(data.upm, 'upm'), positive(data.ascender, 'ascender')];
+// the small cut's sizes are counted in this unit, so another one would move where it takes over
+if (upm !== 1000) fail(`the path data counts in units of 1/${upm} of the size, not 1/1000`);
 // The round letters reach below the baseline (the e, by `descender` units: a number below zero, or
 // zero where nothing does). The wordmark's own box is still the b's height; the logo file's frame
 // is that box plus what reaches under it.
@@ -371,8 +373,9 @@ const readFile = (d) => {
 	for (const [, c, rest] of d.matchAll(/([A-Za-z])([^A-Za-z]*)/g)) {
 		const step = FILE_ARITY[c];
 		if (step === undefined) fail(`the logo file uses a path command this does not read: ${c}`);
-		const NUMBER = /-?\d*\.?\d+(?:e-?\d+)?/g;
-		if (rest.replace(NUMBER, '').replace(/[\s,]/g, '')) fail(`the logo file has something in a path that is not a number: ${c}${rest.slice(0, 40)}`);
+		const NUMBER = /[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?/g;
+		// numbers with white space or one comma between them, as the path grammar has it; no empty slot
+		if (!/^\s*(?:#(?:\s*,\s*|\s*))*$/.test(rest.replace(NUMBER, '#')) || /,\s*$/.test(rest)) fail(`the logo file has something in a path that is not numbers: ${c}${rest.slice(0, 40)}`);
 		const n = (rest.match(NUMBER) ?? []).map(Number);
 		if (n.some((v) => !Number.isFinite(v)) || (step ? n.length % step || !n.length : n.length)) fail(`the logo file has a malformed ${c}`);
 		if (!step) commands.push([c, []]);
@@ -519,7 +522,12 @@ for (const g of glyphs) {
 	// and every other state the data draws the letter in (the weights between the masters, at each size)
 	for (const s of data.glyphs[g.ch].filter((t) => t.corner === 100 && t.ebar === 4)) {
 		if (!shaped(s, g.ops)) fail(`${g.ch} at S ${s.S}, opsz ${s.opsz} does not have the commands of the masters`);
-		checkReach(g.ch, trace(readDrawn(g, [s.advance, ...s.commands.flatMap((c) => c.slice(1))])), `${g.ch} at S ${s.S}, opsz ${s.opsz}`);
+		const runs = trace(readDrawn(g, [s.advance, ...s.commands.flatMap((c) => c.slice(1))]));
+		checkReach(g.ch, runs, `${g.ch} at S ${s.S}, opsz ${s.opsz}`);
+		// the ink stays inside its own advance, or it lands on a neighbour
+		const xs = runs.flat().map((p) => p[0]);
+		if (Math.min(...xs) < -REACH_TOL || Math.max(...xs) > s.advance + REACH_TOL)
+			fail(`${g.ch} at S ${s.S}, opsz ${s.opsz} is inked from ${Math.min(...xs).toFixed(2)} to ${Math.max(...xs).toFixed(2)}, outside its advance ${s.advance}`);
 	}
 }
 
