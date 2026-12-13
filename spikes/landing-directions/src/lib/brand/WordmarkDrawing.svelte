@@ -4,8 +4,10 @@
 	// (standard.ts), and at 24px and below the brand's small cut, which moves the letters
 	// apart so the gaps between them stay open (and opens the e's lower stroke with them). The
 	// drawing is the wordmark's box — the b's height — and the round e reaches a little under it
-	// (`wordmark.below`): the svg lets that show (`overflow: visible`) instead of making the
-	// place's box taller, so a place that sets the height sets the height of the box. `size` is
+	// (`wordmark.below`): the svg lets exactly that much show (`overflow: visible` with a clip that
+	// reaches `below` under the box) instead of making the place's box taller, so a place that
+	// sets the height sets the height of the box — and a letter that comes in from far below the
+	// box, as the headers' entrance does, stays out of sight until it is there. `size` is
 	// the height it is drawn for before it can look — on the prerendered page — and, when it names
 	// a standard size, its height unless the place says otherwise. `index` is its place among the drawings of one wordmark: the place
 	// picks one of them (`--wordmark-pick`) and the others close up to nothing.
@@ -99,6 +101,7 @@
 	viewBox="0 0 {drawn.width} {w.height}"
 	style={heights}
 	style:--k={index}
+	style:--below={w.below / w.height}
 	data-size={typeof size === 'string' ? size : undefined}
 	style:aspect-ratio="{drawn.width} / {w.height}"
 	role={label ? 'img' : undefined}
@@ -126,8 +129,10 @@
 		height: calc((1 - var(--off)) * var(--tall, 1em));
 		width: auto;
 		fill: currentColor;
-		/* the e reaches under the box (wordmark.below), outside the viewBox */
+		/* the e reaches under the box (wordmark.below), outside the viewBox: that much shows,
+		   and nothing else outside the box does */
 		overflow: visible;
+		clip-path: inset(0 0 calc(-100% * var(--below)) 0);
 	}
 	/* A standard size is its own height. :where() keeps these below any rule of the place, so a
 	   place's own `height` always wins. The lengths ride on the element (`heights`). */
