@@ -1,9 +1,11 @@
 /* b · a picture in orbit. The picture is a disc inside the frame, and round it runs a ring of dots, the lab's own mark
-   (the renewable systems' loop that keeps going round), with a short amber run that goes once round in forty seconds,
-   each frame at its own point. The ring is as wide as the frame and stands a little low in it, so the picture stays
-   near the name. Pointing at a member (or reaching the card with the keyboard): the picture swells towards the ring
-   and the ring draws in to meet it. Coming into the window: the picture grows out of the middle and the ring lights.
-   The small pictures carry a ring of twenty dots that turns a little when their link is pointed at. */
+   (the renewable systems' loop that keeps going round), with a short amber run on it, each frame's at its own point.
+   The ring is as wide as the frame and stands a little low in it, so the picture stays near the name. Pointing at a
+   member (or reaching the card with the keyboard): the picture swells towards the ring, the ring draws in to meet it
+   and goes round (once in forty seconds) for as long as it is pointed at, resting where it is when it is let go.
+   Nothing turns on its own: what moves without being pointed at is the way in alone. Coming into the window: the
+   picture grows out of the middle and the ring lights. The small pictures carry a ring of twenty dots that turns a
+   little when their link is pointed at. */
 :root[data-pics='b'] [data-frame] {
 	--d: 82%;
 	--cy: 55%;
@@ -55,7 +57,7 @@
 	opacity: 1;
 	transition: scale 0.6s var(--ease);
 }
-/* the ring */
+/* the ring (on a card and at the head, held at its own point of the turn below) */
 :root[data-pics='b'] [data-frame]::after {
 	content: '';
 	position: absolute;
@@ -71,6 +73,12 @@
 	transition:
 		scale 0.6s var(--ease),
 		opacity 0.6s var(--ease);
+}
+/* the turn, held: each ring on a card or at the head stands at its own point of it (a paused animation draws the moment
+   it is at, in every setting), and goes round only while its member is pointed at (below) */
+:root[data-pics='b'] [data-frame='card']::after,
+:root[data-pics='b'] [data-frame='head']::after {
+	animation: pic-b-turn 40s linear calc(var(--k) * -8s) infinite paused;
 }
 
 /* An engine without container units (Safari before 16) sizes a card of the list by what it holds: there the picture
@@ -147,20 +155,20 @@
 			bottom 0.6s var(--ease),
 			left 0.6s var(--ease);
 	}
-	:root[data-pics='b'] [data-frame='card'][data-pic-live]::after,
-	:root[data-pics='b'] [data-frame='head'][data-pic-live]::after {
-		animation: pic-b-turn 40s linear calc(var(--k) * -8s) infinite;
-	}
-	/* the ring lights on the way in (keyframes, as every way in, so that the phone menu holds it too); turning, it
-	   goes on turning */
+	/* the ring lights on the way in (keyframes, as every way in, so that the phone menu holds it too); a ring held at its
+	   point of the turn stays there */
 	:root[data-pics='b'] [data-frame][data-pic-in]::after {
 		animation: pic-b-light 1.2s var(--ease) calc(var(--k) * 90ms + 0.3s) backwards;
 	}
-	:root[data-pics='b'] [data-frame='card'][data-pic-live][data-pic-in]::after,
-	:root[data-pics='b'] [data-frame='head'][data-pic-live][data-pic-in]::after {
+	:root[data-pics='b'] [data-frame='card'][data-pic-in]::after,
+	:root[data-pics='b'] [data-frame='head'][data-pic-in]::after {
 		animation:
-			pic-b-turn 40s linear calc(var(--k) * -8s) infinite,
+			pic-b-turn 40s linear calc(var(--k) * -8s) infinite paused,
 			pic-b-light 1.2s var(--ease) calc(var(--k) * 90ms + 0.3s) backwards;
+	}
+	/* pointed at (or reached with the keyboard), the ring goes round */
+	:root[data-pics='b'] [data-member]:has(a:focus-visible) [data-frame]::after {
+		animation-play-state: running;
 	}
 	/* waiting is out of sight whatever points at the card (its name may be in the window before its picture) */
 	:root[data-pics='b'] [data-frame][data-pic-wait] img,
@@ -174,6 +182,11 @@
 	:root[data-pics='b'] [data-frame][data-pic-in] img,
 	:root[data-pics='b'] [data-frame][data-pic-in]::before {
 		animation: pic-b-in 0.9s cubic-bezier(0.3, 1.35, 0.5, 1) calc(var(--k) * 90ms) backwards;
+	}
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+	:root[data-pics='b'] [data-member]:hover [data-frame]::after {
+		animation-play-state: running;
 	}
 }
 @media (prefers-reduced-motion: reduce) {

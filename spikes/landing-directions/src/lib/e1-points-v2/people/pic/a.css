@@ -1,9 +1,11 @@
-/* a · a pebble that breathes. The frame is a soft round shape drawn by its corners alone (eight radii), and on a card
-   and at the head of a profile it moves very slowly between three such shapes, each frame at its own point of the
-   cycle. A rim of light keeps the shape on any ground the picture has. Pointing at a member (or reaching the card with
-   the keyboard): the rim takes the amber of the name and the picture comes a little closer. Coming into the window:
-   the picture grows into the shape. The small pictures keep one shape and turn to another when their link is
-   pointed at. */
+/* a · a pebble that breathes. The frame is a soft round shape drawn by its corners alone (eight radii); on a card and at
+   the head of a profile it is one of three such shapes and the shapes between them, each frame at its own point of the
+   cycle, so that a row is of many pebbles. A rim of light keeps the shape on any ground the picture has. Pointing at a
+   member (or reaching the card with the keyboard): the pebble breathes, moving slowly on through the shapes for as long
+   as it is pointed at and resting where it is when it is let go, the rim takes the amber of the name and the picture
+   comes a little closer. Nothing breathes on its own: what moves without being pointed at is the way in alone. Coming
+   into the window: the picture grows into the shape. The small pictures keep one shape and turn to another when their
+   link is pointed at. */
 :root[data-pics='a'] [data-frame] {
 	position: relative;
 	overflow: hidden;
@@ -17,6 +19,15 @@
 :root[data-pics='a'] [data-frame='with'],
 :root[data-pics='a'] [data-frame='next'] {
 	transition: border-radius 0.7s var(--ease);
+}
+/* the breath, held: each frame stands at its own point of it (a paused animation draws the moment it is at, in every
+   setting), and goes on breathing only while its member is pointed at (below) */
+:root[data-pics='a'] [data-frame='card'],
+:root[data-pics='a'] [data-frame='head'] {
+	animation: pic-a-breathe 14s ease-in-out calc(var(--k) * -2.8s) infinite paused;
+}
+:root[data-pics='a'] [data-frame='head'] {
+	animation-duration: 17s;
 }
 :root[data-pics='a'] [data-frame]::after {
 	content: '';
@@ -63,12 +74,8 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-	:root[data-pics='a'] [data-frame='card'][data-pic-live],
-	:root[data-pics='a'] [data-frame='head'][data-pic-live] {
-		animation: pic-a-breathe 14s ease-in-out calc(var(--k) * -2.8s) infinite;
-	}
-	:root[data-pics='a'] [data-frame='head'][data-pic-live] {
-		animation-duration: 17s;
+	:root[data-pics='a'] [data-member]:has(a:focus-visible) [data-frame] {
+		animation-play-state: running;
 	}
 	/* waiting is out of sight whatever points at the card (its name may be in the window before its picture) */
 	:root[data-pics='a'] [data-frame][data-pic-wait] img {
@@ -77,6 +84,11 @@
 	}
 	:root[data-pics='a'] [data-frame][data-pic-in] img {
 		animation: pic-a-in 0.95s var(--ease) calc(var(--k) * 90ms) backwards;
+	}
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+	:root[data-pics='a'] [data-member]:hover [data-frame] {
+		animation-play-state: running;
 	}
 }
 @media (prefers-reduced-motion: reduce) {

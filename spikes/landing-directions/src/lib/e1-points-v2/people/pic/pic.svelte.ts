@@ -5,8 +5,9 @@
 // `data-frame` and this file's attachment, so a form is drawn the same way in all four.
 //
 // A form's still look is plain style: without scripts, or with reduced motion, the frame stands still. The script adds
-// what moves — a frame coming into the window for the first time shows its way in (`data-pic-in`), and what turns or
-// breathes runs only while the frame is in the window (`data-pic-live`).
+// the way in — a frame coming into the window for the first time shows it (`data-pic-in`) — and says which frames are in
+// the window (`data-pic-live`). Nothing else moves on its own: what turns or breathes does so only while its member is
+// pointed at, and rests where it is when let go.
 import { picOf } from './which.js';
 import './frame.css';
 import './a.css';
