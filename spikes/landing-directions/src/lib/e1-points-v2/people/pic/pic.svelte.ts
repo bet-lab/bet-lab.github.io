@@ -48,10 +48,11 @@ export const usePics = () => {
 // the same in all four places (`--pic-drawn-top`, `--pic-drawn-foot`). The box is the drawn part itself, so its edges
 // are reported as they cross the window's, also in a window too low to hold the frame.
 //
-// While a menu or a panel of the head line is open, what moves rests (frame.css holds the keyframes; what a pointer had
-// set going, a transition, is held here), and no frame is seen for the first time: one that shows then is kept as it
-// was, and when the last of them closes the frames are watched again — what was queued while it was open is dropped,
-// what shows at that moment comes in, and what has gone by waits.
+// While the phone menu or a panel of the head line is open, what moves rests (frame.css holds the keyframes; what a
+// pointer had set going, a transition, is held here), and no frame is seen for the first time: one that shows then is
+// kept as it was. Contact's panel is small, so only a frame wholly under it rests and is kept; one out of it is seen as
+// ever. When what was open closes, the frames are watched again — what was queued while it was open is dropped, what
+// shows at that moment comes in, and what has gone by waits.
 let watcher: IntersectionObserver | undefined;
 /** the head line's height the watcher was made for */
 let under = 0;
@@ -97,12 +98,24 @@ const settle = (el: HTMLElement) => {
 	});
 };
 
-/** the menus and panels that lie over the page while they are open (each is in the document only then) */
-const covers = '#e1v2-menu, #e1v2-research, #e1v2-publications, #e1v2-software, #e1v2-contact';
+/** the phone menu and the panels of the head line: each lies over the whole page while it is open (its own ground, or
+ * the dark it lays over the rest), and is in the document only then */
+const covers = '#e1v2-menu, #e1v2-research, #e1v2-publications, #e1v2-software';
 const covered = () => document.querySelector(covers) !== null;
-/** watches, while frames are watched, for one of them to open or the last to close */
+/** Contact's panel, a small one under the head line at the right: it covers only what lies under it */
+const contactIn = () => document.getElementById('e1v2-contact');
+/** a part of the window lies wholly under a panel */
+const within = (part: DOMRectReadOnly, panel: DOMRectReadOnly) =>
+	part.left >= panel.left && part.right <= panel.right && part.top >= panel.top && part.bottom <= panel.bottom;
+
+/** watches, while frames are watched, for a menu or a panel to open or close */
 let cover: MutationObserver | undefined;
+/** a cover of the whole page is open */
 let over = false;
+/** Contact's panel, while it is open */
+let panel: HTMLElement | null = null;
+/** a frame rests: a cover of the whole page is open, or Contact's panel lies over all of the frame in the window */
+const rests = (el: HTMLElement) => over || el.dataset.picHid !== undefined;
 /** a frame's transitions held (or let go) */
 const holdIn = (el: Element, on: boolean) => {
 	for (const a of el.getAnimations({ subtree: true }))
@@ -111,43 +124,107 @@ const holdIn = (el: Element, on: boolean) => {
 			else if (a.playState === 'paused') a.play();
 		}
 };
-/** one that starts while a cover is open (the pointer losing a card to the dark ground the panel lays) is held too */
+/** one that starts in a resting frame (the pointer losing a card to the dark ground a panel lays) is held too */
 const holdNew = (e: Event) => {
 	const el = e.target instanceof Element ? e.target.closest('[data-frame]') : null;
-	if (el instanceof HTMLElement && watching.has(el)) holdIn(el, true);
+	if (el instanceof HTMLElement && watching.has(el) && rests(el)) holdIn(el, true);
 };
+/** a frame goes wholly under Contact's panel, or comes out of it */
+const hide = (el: HTMLElement, on: boolean) => {
+	if (on === (el.dataset.picHid !== undefined)) return;
+	if (on) el.dataset.picHid = '';
+	else delete el.dataset.picHid;
+	if (!over) holdIn(el, on);
+};
+
+/** a frame is seen for the first time: one that waited comes in (and says so) */
+const see = (el: HTMLElement) => {
+	seen.add(el);
+	if (!waiting.has(el)) return false;
+	delete el.dataset.picWait;
+	el.dataset.picIn = '';
+	return true;
+};
+
+/** the part of a box in the window, below the head line */
+const partOf = (box: Element) => {
+	const r = box.getBoundingClientRect();
+	const { clientWidth: w, clientHeight: h } = document.documentElement;
+	const top = Math.max(r.top, under);
+	const bottom = Math.min(r.bottom, h);
+	const left = Math.max(r.left, 0);
+	const right = Math.min(r.right, w);
+	return bottom > top && right > left ? new DOMRect(left, top, right - left, bottom - top) : null;
+};
+
+// While Contact's panel is open, the frames in the window are looked at again as the page moves under it (the watcher
+// reports only what crosses the window's edges): one that goes wholly under the panel rests, and one that comes out
+// of it is seen.
+let looking = 0;
+const lookNow = () => {
+	looking = 0;
+	if (!panel || over) return;
+	const at = panel.getBoundingClientRect();
+	const came: HTMLElement[] = [];
+	for (const [el, box] of watching) {
+		if (el.dataset.picLive === undefined) continue;
+		const part = partOf(box);
+		const hid = part !== null && within(part, at);
+		hide(el, hid);
+		if (!hid && part && !seen.has(el) && see(el)) came.push(el);
+	}
+	for (const el of came) settle(el);
+};
+const look = () => {
+	if (!looking) looking = requestAnimationFrame(lookNow);
+};
+
 const turnOver = () => {
 	const now = covered();
-	if (now === over) return;
+	const p = contactIn();
+	if (now === over && p === panel) return;
+	// what closes leaves the frames to be watched again
+	const closed = (over && !now) || (panel !== null && p === null);
 	over = now;
-	for (const el of watching.keys()) holdIn(el, now);
-	if (now) document.addEventListener('transitionrun', holdNew, true);
-	else {
-		document.removeEventListener('transitionrun', holdNew, true);
-		rewatch();
+	if (p !== panel) {
+		if (!panel) {
+			window.addEventListener('scroll', look, { passive: true });
+			window.addEventListener('resize', look);
+		}
+		panel = p;
+		if (p) look();
+		else {
+			window.removeEventListener('scroll', look);
+			window.removeEventListener('resize', look);
+			if (looking) cancelAnimationFrame(looking);
+			looking = 0;
+			for (const el of watching.keys()) delete el.dataset.picHid;
+		}
 	}
+	for (const el of watching.keys()) holdIn(el, rests(el));
+	if (over || panel) document.addEventListener('transitionrun', holdNew, true);
+	else document.removeEventListener('transitionrun', holdNew, true);
+	if (closed) rewatch();
 };
 
 const report = (entries: IntersectionObserverEntry[]) => {
 	const came: HTMLElement[] = [];
+	const at = contactIn()?.getBoundingClientRect();
 	for (const e of entries) {
 		const el = frames.get(e.target);
 		if (!el || watching.get(el) !== e.target) continue;
 		const now = shows(e);
 		if (now) el.dataset.picLive = '';
 		else delete el.dataset.picLive;
+		hide(el, now && at !== undefined && within(e.intersectionRect, at));
 		if (seen.has(el)) continue;
 		if (!now) {
 			waiting.add(el);
 			el.dataset.picWait = '';
 			continue;
 		}
-		if (covered()) continue;
-		seen.add(el);
-		if (!waiting.has(el)) continue;
-		delete el.dataset.picWait;
-		el.dataset.picIn = '';
-		came.push(el);
+		if (covered() || el.dataset.picHid !== undefined) continue;
+		if (see(el)) came.push(el);
 	}
 	// the ways in are read when every frame of the report is marked: the page's style is worked out once for them all
 	for (const el of came) settle(el);
@@ -187,10 +264,11 @@ const start = () => {
 	watcher = make(one);
 	window.addEventListener('resize', refit);
 	over = false;
+	panel = null;
 	cover = new MutationObserver(turnOver);
 	cover.observe(document.body, { childList: true, subtree: true });
 	for (const box of watching.values()) watcher.observe(box);
-	if (covered()) turnOver();
+	turnOver();
 };
 
 /** The attachment of a frame: watched while a form is shown, and left alone otherwise. */
@@ -217,6 +295,7 @@ export const frame = (el: HTMLElement) => {
 			delete el.dataset.picLive;
 			delete el.dataset.picWait;
 			delete el.dataset.picIn;
+			delete el.dataset.picHid;
 		}
 		if (watching.size === 0) {
 			watcher?.disconnect();
@@ -224,8 +303,13 @@ export const frame = (el: HTMLElement) => {
 			cover?.disconnect();
 			cover = undefined;
 			over = false;
+			panel = null;
 			document.removeEventListener('transitionrun', holdNew, true);
 			window.removeEventListener('resize', refit);
+			window.removeEventListener('scroll', look);
+			window.removeEventListener('resize', look);
+			if (looking) cancelAnimationFrame(looking);
+			looking = 0;
 		}
 		report(rest);
 	};
