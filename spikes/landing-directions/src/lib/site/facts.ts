@@ -78,7 +78,7 @@ export const members: { group: 'graduate' | 'undergraduate'; people: Member[] }[
 			{ name: 'Suhyun Park', role: "Master's program", interest: 'Exergy analysis of energy systems' }
 		]
 	},
-	{ group: 'undergraduate', people: [{ name: 'Taegyu Park', role: 'Research assistant' }] }
+	{ group: 'undergraduate', people: [{ name: 'Taegyu Park', role: 'Research assistant', interest: 'Renewable energy systems' }] }
 ];
 
 export type Repo = {

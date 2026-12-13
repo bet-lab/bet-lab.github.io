@@ -21,13 +21,13 @@ const bios: Record<string, Text> = {
 		ko: 'Suhyun Park은 betlab의 석사과정 학생이며, 관심 연구는 에너지 시스템의 엑서지 해석입니다. 지열 히트펌프 시스템에서 지반과 지중 열교환기의 동적 엑서지 특성에 관한 논문을 썼습니다.'
 	},
 	'taegyu-park': {
-		en: 'Taegyu Park is an undergraduate research assistant in betlab.',
-		ko: 'Taegyu Park은 betlab의 학부 연구생입니다.'
+		en: 'Taegyu Park is an undergraduate research assistant in betlab, with a research interest in renewable energy systems.',
+		ko: 'Taegyu Park은 betlab의 학부 연구생이며, 관심 연구는 재생에너지 시스템입니다.'
 	}
 };
 
 /** names, titles and paired words that stay on one line inside an introduction */
-const names = /(Associate Professor|Assistant Professor|JSPS Research Fellow|Ph\.D\. in Architecture|School of Architecture|Chonnam National University|Institute of Industrial Science|University of Tokyo|전남대학교 건축학부|도쿄대학교 생산기술연구소|JSPS 특별연구원|건축학 박사 학위|에너지 · 환경)/;
+const names = /(Associate Professor|Assistant Professor|JSPS Research Fellow|Ph\.D\. in Architecture|School of Architecture|Chonnam National University|Institute of Industrial Science|University of Tokyo|전남대학교 건축학부|도쿄대학교 생산기술연구소|JSPS 특별연구원|건축학 박사 학위|에너지 · 환경|재생에너지 시스템)/;
 
 /**
  * An introduction in the pieces a line may break between: a title, a school's or a university's name
