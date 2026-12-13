@@ -327,13 +327,19 @@
 			photo.style.width = `${f.w}px`;
 			photo.style.height = `${f.h}px`;
 		};
+		// the words are measured again when their boxes change (a text-only zoom), their text changes (the other
+		// language) or a font comes in later and moves the lines' ends, as well as when the stage does
 		const ro = new ResizeObserver(size);
 		ro.observe(pin);
+		for (const w of words) ro.observe(w);
+		const mo = new MutationObserver(size);
+		for (const w of words) mo.observe(w, { subtree: true, childList: true, characterData: true });
 		size();
 		const unwatch = watchRatio(size);
 		void document.fonts?.ready.then(() => {
 			if (!ctl.signal.aborted) size();
 		});
+		document.fonts?.addEventListener('loadingdone', size);
 
 		let seen = true;
 		const io = new IntersectionObserver(([e]) => (seen = e.isIntersecting), { rootMargin: '12% 0px' });
@@ -516,6 +522,8 @@
 			cancelAnimationFrame(raf);
 			io.disconnect();
 			ro.disconnect();
+			mo.disconnect();
+			document.fonts?.removeEventListener('loadingdone', size);
 			unwatch();
 			ctl.abort();
 			canvas.removeEventListener('webglcontextlost', onLost);
