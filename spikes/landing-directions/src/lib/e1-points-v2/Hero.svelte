@@ -76,6 +76,9 @@
 			// a chart beside the words keeps clear of their lines and stays whole in the window (clear.ts) — the
 			// still is cropped on its own (below), so the view moves as far as that needs either way
 			let settled: Pick<Pose, 'back' | 'nudge' | 'drop'> = {};
+			// the drawing surface has been taken away: the still stands alone, in its CSS crop, until it comes back
+			// (and the run starts over)
+			let bare = false;
 			// how far the pointer may move the camera (as its offset from the middle, -0.5…0.5, below): left and right,
 			// and up or down either way. The chart moves with it, and is held where its far end stays in the window
 			// and the words stay clear of it
@@ -97,7 +100,7 @@
 					// as it was taken — is drawn whole where the dots put the plate, so that the two stay together as
 					// one gives way to the other (the head clips what falls outside). Anywhere else its CSS crop stands:
 					// it covers the head, which the plate it holds would not where the dots draw back for a narrow head
-					if (far) {
+					if (far && !bare) {
 						const q = photo({ ...at, ...settled }), c = frameOf(def, plate, kind, { x: 0, y: 0, w: 1440, h: 792 }, at).photo, k = q.w / c.w;
 						place({ x: q.x - c.x * k, y: q.y - c.y * k, w: 1440 * k, h: 792 * k });
 					} else place();
@@ -164,6 +167,8 @@
 			const onLost = (e: Event) => {
 				e.preventDefault();
 				lost = true;
+				bare = true;
+				place();
 				cancelAnimationFrame(raf);
 				eng.hold();
 				hero.classList.remove('live');
