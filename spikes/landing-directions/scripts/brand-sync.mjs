@@ -249,6 +249,10 @@ for (const g of glyphs) {
 			// what the advance gains here is the small cut's gap at this size (one number for every letter)
 			const gap = smallCut[sizes.indexOf(opsz)][1];
 			if (Math.abs(shift * 2 - gap) > 0.05) fail(`${g.ch} at S ${S}, opsz ${opsz} gains ${(shift * 2).toFixed(2)} of advance where the small cut's gap is ${gap}`);
+			// and against the normal cut the data itself gives at this weight, not only the masters' line
+			const plain = state(g.ch, S, NORMAL);
+			if (!plain) fail(`the path data does not draw ${g.ch} at S ${S}, opsz ${NORMAL}`);
+			if (Math.abs(s.advance - plain.advance - gap) > 0.05) fail(`${g.ch} at S ${S}, opsz ${opsz} gains ${(s.advance - plain.advance).toFixed(2)} of advance over its own normal cut where the small cut's gap is ${gap}`);
 			const nums = Array.isArray(s.commands) ? s.commands.flatMap((c) => c.slice(1)) : [];
 			if (!shaped(s, g.ops) || nums.length !== ours.length - 1)
 				fail(`${g.ch} at S ${S}, opsz ${opsz} does not have the commands of the masters`);
@@ -263,6 +267,8 @@ for (const g of glyphs) {
 // WEIGHT_CURVED gives. Everything else of it, and its advance, has to land where the four masters
 // put it, within TOLERANCE, at every weight it is carried at: the extra weights add the curl, nothing else.
 const WEIGHT_CURVED = { e: [34, 56] };
+/** How far the curled stroke may leave the masters' straight line (the brand's e: 3.41 at S 56). */
+const CURL_REACH = 4;
 for (const g of glyphs) {
 	if (g.weights === weights) continue;
 	const [lo, hi] = WEIGHT_CURVED[g.ch] ?? fail(`${g.ch} is carried at more weights than the masters, and the stretch that needs them is not said`);
@@ -271,6 +277,8 @@ for (const g of glyphs) {
 		const ours = drawnFrom(masters, weights, S);
 		const off = Math.max(...g.at[k].map((v, n) => (n >= 1 && n - 1 >= lo && n - 1 <= hi ? 0 : Math.abs(v - ours[n]))));
 		if (!(off <= TOLERANCE)) fail(`${g.ch} at S ${S} is ${off.toFixed(2)} units from where the four masters put it outside its curled stroke`);
+		const bend = Math.max(...g.at[k].map((v, n) => (n >= 1 && n - 1 >= lo && n - 1 <= hi ? Math.abs(v - ours[n]) : 0)));
+		if (!(bend <= CURL_REACH)) fail(`${g.ch} at S ${S} curls ${bend.toFixed(2)} units away from the masters' line, more than the ${CURL_REACH} the brand's curl is known to`);
 	});
 }
 
@@ -281,7 +289,10 @@ for (const g of glyphs) {
 const logo = resolve(brand, 'dist/logo/betlab-wordmark-light.svg');
 const svg = read(logo);
 // the paths are read as they stand, so nothing may move or clip them from outside
-if (/\btransform\s*=|<g[\s>]|<use[\s>]|<defs|<clipPath|<mask|<style|<image/i.test(svg)) fail('the logo file moves or clips its paths from outside (transform, group, clip or mask): they are read as they stand');
+// — the file is exactly a root svg with a viewBox and one plain path per letter, nothing else
+// (no style, nested svg, comment, group, clip or mask), or it stops here
+if (!/^\s*<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" viewBox="0 0 [\d.]+ [\d.]+">(<path fill="#17181b" d="[^"<>]+"\/>)+<\/svg>\s*$/.test(svg))
+	fail('the logo file is not just a root svg with a viewBox and one plain path per letter: a style, comment, group, clip, mask or nested svg could move or hide what is read as it stands');
 const box = /viewBox="0 0 (\d+(?:\.\d+)?) (\d+(?:\.\d+)?)"/.exec(svg);
 if (!box) fail('the logo file has no viewBox that starts at 0 0');
 const all = [...svg.matchAll(/<path\b[^>]*>/g)];
@@ -293,10 +304,34 @@ if (height !== ascender - descender) fail(`logo box ${height} is not the path da
 
 /** Steps a curve is walked in: close enough that the straight pieces stay well inside TOLERANCE. */
 const STEPS = 24;
+/** Where along a curve each coordinate turns round (the extremes lie there, not on the steps). */
+const turns = (pts) => {
+	const out = [];
+	for (const k of [0, 1]) {
+		const p = pts.map((q) => q[k]);
+		const roots = [];
+		if (p.length === 3) {
+			const d = p[0] - 2 * p[1] + p[2];
+			if (d) roots.push((p[0] - p[1]) / d);
+		} else if (p.length === 4) {
+			const a = -p[0] + 3 * p[1] - 3 * p[2] + p[3];
+			const b = 2 * (p[0] - 2 * p[1] + p[2]);
+			const c = p[1] - p[0];
+			if (Math.abs(a) < 1e-12) {
+				if (b) roots.push(-c / b);
+			} else {
+				const disc = b * b - 4 * a * c;
+				if (disc >= 0) roots.push((-b + Math.sqrt(disc)) / (2 * a), (-b - Math.sqrt(disc)) / (2 * a));
+			}
+		}
+		out.push(...roots.filter((t) => t > 0 && t < 1));
+	}
+	return out;
+};
 const curve = (pts, into) => {
 	// pts: the start point and the control points, as [x, y] pairs (three for a quadratic, four for a cubic)
-	for (let s = 1; s <= STEPS; s++) {
-		const t = s / STEPS;
+	const ts = [...Array.from({ length: STEPS }, (_, i) => (i + 1) / STEPS), ...turns(pts)].sort((a, b) => a - b);
+	for (const t of ts) {
 		let level = pts;
 		while (level.length > 1) level = level.slice(1).map((p, i) => [level[i][0] + (p[0] - level[i][0]) * t, level[i][1] + (p[1] - level[i][1]) * t]);
 		into.push(level[0]);
