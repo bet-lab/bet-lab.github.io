@@ -1,12 +1,12 @@
 <script lang="ts">
-	// Under the walk, still on the dusk ground: drawn-v3's words for what the programme is, its door to
+	// Under the walk, still on the dusk ground: the walk's words for what the programme is, its door to
 	// the course (now the course's own page), and the five buildings the camera stood before, small, in
 	// a row — as they stand after the work. A press on one goes back up to it.
-	import Lines from '../drawn-v3/Lines.svelte';
-	import { ABOUT, SCENES } from '../drawn-v3/copy.js';
-	import { TALL, still } from '../drawn-v3/media.js';
-	import { STILLS } from '../drawn-v3/timeline.js';
-	import { back } from '../drawn-v3/view.svelte.js';
+	import Lines from './walk/Lines.svelte';
+	import { ABOUT, SCENES } from './walk/copy.js';
+	import { TALL, still } from './walk/media.js';
+	import { STILLS } from './walk/timeline.js';
+	import { back } from './walk/view.svelte.js';
 	import { to } from './site.js';
 
 	/** The still each building shows: the building after the work. */

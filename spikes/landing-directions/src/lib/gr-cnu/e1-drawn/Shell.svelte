@@ -4,7 +4,7 @@
 	import type { Snippet } from 'svelte';
 	import { page } from '$app/state';
 	import 'wanted-sans/fonts/webfonts/variable/split/WantedSansVariable.css';
-	import '../drawn-v3/drawn.css';
+	import './walk/drawn.css';
 	import './e1.css';
 	import Footer from './Footer.svelte';
 	import Header from './Header.svelte';

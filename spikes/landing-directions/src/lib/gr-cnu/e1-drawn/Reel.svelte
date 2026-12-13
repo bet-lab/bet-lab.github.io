@@ -5,7 +5,7 @@
 	// the one the film is in lit, with its line. With less motion, or if the frames do not come, the
 	// five stills stand one under another with their words.
 	import { REEL, moment } from '../film/timeline.js';
-	import { calm, onframe } from '../drawn-v3/view.svelte.js';
+	import { calm, onframe } from './walk/view.svelte.js';
 	import { GR } from './content.js';
 	import { film } from './site.js';
 

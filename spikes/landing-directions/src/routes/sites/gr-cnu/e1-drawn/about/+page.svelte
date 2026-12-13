@@ -1,8 +1,8 @@
 <script lang="ts">
 	// 사업단 소개: the programme's aim in its own words (the line the landing ends on), what it does in
 	// three short lines, and where it is.
-	import Lines from '#lib/gr-cnu/drawn-v3/Lines.svelte';
-	import { REVEAL } from '#lib/gr-cnu/drawn-v3/copy.js';
+	import Lines from '#lib/gr-cnu/e1-drawn/walk/Lines.svelte';
+	import { REVEAL } from '#lib/gr-cnu/e1-drawn/walk/copy.js';
 	import PageHead from '#lib/gr-cnu/e1-drawn/PageHead.svelte';
 	import { ABOUT_PAGE } from '#lib/gr-cnu/e1-drawn/content.js';
 	import { SITE, walk } from '#lib/gr-cnu/e1-drawn/site.js';

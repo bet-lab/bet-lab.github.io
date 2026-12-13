@@ -2,7 +2,7 @@
 	// 로그인: half the screen is the studio window at dusk, the other half the form. The form sends
 	// nothing anywhere: it opens the portal for this tab and forgets what was typed.
 	import { goto } from '$app/navigation';
-	import { REVEAL } from '#lib/gr-cnu/drawn-v3/copy.js';
+	import { REVEAL } from '#lib/gr-cnu/e1-drawn/walk/copy.js';
 	import { LOGIN_PAGE } from '#lib/gr-cnu/e1-drawn/content.js';
 	import { SIGNED, SITE, to, walk } from '#lib/gr-cnu/e1-drawn/site.js';
 

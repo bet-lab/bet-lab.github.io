@@ -4,7 +4,7 @@
 	// as the page opens — the same hand that drew over the neighbourhood on the landing. A page may lay
 	// one picture of the walk beside it, under a sheet of tracing paper.
 	import type { Snippet } from 'svelte';
-	import Lines from '../drawn-v3/Lines.svelte';
+	import Lines from './walk/Lines.svelte';
 	import type { Lines as LineSet } from './content.js';
 	import { to } from './site.js';
 

@@ -3,8 +3,8 @@
 // activity posts, the questions, the portal and the board were written to fill their places and are
 // listed one by one in notes/gr-cnu/e1-drawn.md. What is said of green remodelling in general (which
 // buildings, which works) is the public programme's common description, not this programme's.
-import { NEWS } from '../drawn-v3/copy.js';
-import type { Lines } from '../drawn-v3/copy.js';
+import { NEWS } from './walk/copy.js';
+import type { Lines } from './walk/copy.js';
 
 export type { Lines };
 

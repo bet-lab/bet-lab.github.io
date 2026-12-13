@@ -2,7 +2,7 @@
 	// 그린리모델링이란?: what the work is, as one building goes through it (the first study's film,
 	// scrolled), which buildings it is for and what it changes, then the landing's five buildings
 	// before and after. The page ends on two ways on: the course and the activity.
-	import Lines from '#lib/gr-cnu/drawn-v3/Lines.svelte';
+	import Lines from '#lib/gr-cnu/e1-drawn/walk/Lines.svelte';
 	import Compare from '#lib/gr-cnu/e1-drawn/Compare.svelte';
 	import PageHead from '#lib/gr-cnu/e1-drawn/PageHead.svelte';
 	import Reel from '#lib/gr-cnu/e1-drawn/Reel.svelte';

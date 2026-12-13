@@ -2,9 +2,9 @@
 	// News on the tracing paper's white, in one column across the page's width and small: the two
 	// stories as rows (a picture, the title, a line, the date), then the notices as a list to scan
 	// (kind, title, date).
-	// drawn-v3's news, each row now opening its own page.
-	import { NEWS } from '../drawn-v3/copy.js';
-	import { photo } from '../drawn-v3/media.js';
+	// The walk's news, each row now opening its own page.
+	import { NEWS } from './walk/copy.js';
+	import { photo } from './walk/media.js';
 	import { NOTICES, STORIES } from './content.js';
 	import { iso, to } from './site.js';
 

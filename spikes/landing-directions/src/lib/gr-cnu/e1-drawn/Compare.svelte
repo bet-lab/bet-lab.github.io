@@ -2,7 +2,7 @@
 	// The five buildings of the landing's walk, before and after, one at a time: the picture after the
 	// work laid over the picture before, cut at a line the visitor moves — by dragging the picture,
 	// or with the slider under it (the keys move it too). The building's names above choose which.
-	import { SCENES } from '../drawn-v3/copy.js';
+	import { SCENES } from './walk/copy.js';
 	import { walk } from './site.js';
 
 	let at = $state(0);
