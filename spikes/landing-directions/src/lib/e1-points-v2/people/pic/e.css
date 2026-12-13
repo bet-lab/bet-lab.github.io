@@ -23,20 +23,17 @@
 		translate 0.5s var(--ease),
 		box-shadow 0.5s var(--ease);
 }
-:root[data-pics='e'] :nth-child(5n + 2) > [data-frame],
-:root[data-pics='e'] :nth-child(5n + 2) > a > [data-frame] {
+/* the cards of a row each at their own angle (the small pictures and the head keep theirs below) */
+:root[data-pics='e'] :nth-child(5n + 2) > [data-frame='card'] {
 	--tilt: 1.1deg;
 }
-:root[data-pics='e'] :nth-child(5n + 3) > [data-frame],
-:root[data-pics='e'] :nth-child(5n + 3) > a > [data-frame] {
+:root[data-pics='e'] :nth-child(5n + 3) > [data-frame='card'] {
 	--tilt: -0.7deg;
 }
-:root[data-pics='e'] :nth-child(5n + 4) > [data-frame],
-:root[data-pics='e'] :nth-child(5n + 4) > a > [data-frame] {
+:root[data-pics='e'] :nth-child(5n + 4) > [data-frame='card'] {
 	--tilt: 1.5deg;
 }
-:root[data-pics='e'] :nth-child(5n + 5) > [data-frame],
-:root[data-pics='e'] :nth-child(5n + 5) > a > [data-frame] {
+:root[data-pics='e'] :nth-child(5n + 5) > [data-frame='card'] {
 	--tilt: -1.2deg;
 }
 :root[data-pics='e'] [data-frame='head'] {
