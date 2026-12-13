@@ -24,15 +24,12 @@ export const picName = (prefix: string, slug: string) => `${prefix}-${slug}`;
 /** The picture of a member's card in a list (`[data-member]` holds `[data-pic]`). */
 const picOf = (list: HTMLElement, slug: string) => list.querySelector<HTMLElement>(`[data-member="${CSS.escape(slug)}"] [data-pic]`);
 
-/** A picture that is still waiting to come in, or coming in, does not yet stand as the profile's picture will: it is
- *  not carried over (the profile comes as it does from a link elsewhere, its picture with the page). */
-const standing = (pic: HTMLElement) => pic.dataset.picWait === undefined && pic.dataset.picIn === undefined;
-
-/** Only one card at a time carries the name its member's profile picture has. */
+/** Only one card at a time carries the name its member's profile picture has. Whether it is carried is read when the
+ *  browser takes the page: a picture still waiting to come in, or coming in, is not (the frames' own style). */
 const name = (list: HTMLElement, prefix: string, slug: string | null) => {
 	for (const el of list.querySelectorAll<HTMLElement>('[data-pic]')) el.style.viewTransitionName = '';
 	const pic = slug ? picOf(list, slug) : null;
-	if (pic && standing(pic)) pic.style.viewTransitionName = picName(prefix, slug!);
+	if (pic) pic.style.viewTransitionName = picName(prefix, slug!);
 };
 
 /**
