@@ -20,6 +20,13 @@
 	inherits: true;
 	initial-value: 0;
 }
+/* the turn a form gives its frame at rest: a form that turns its frame turns it by this, so that while its way in turns
+   it otherwise the script knows where it will lie (pic.svelte.ts, under Contact's panel) */
+@property --pic-turn {
+	syntax: '<angle>';
+	inherits: false;
+	initial-value: 0deg;
+}
 :root[data-pics] [data-frame] {
 	--k: 0;
 	--fill: linear-gradient(180deg, rgb(235 230 220 / 0.05), rgb(235 230 220 / 0) 72%), #0e1722;

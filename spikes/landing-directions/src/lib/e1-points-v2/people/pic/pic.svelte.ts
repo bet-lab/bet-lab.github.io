@@ -50,10 +50,11 @@ export const usePics = () => {
 //
 // While the phone menu or a panel of the head line is open, what moves rests (frame.css holds the keyframes; what a
 // pointer had set going, a transition, is held here), and no frame is seen for the first time: one that shows then is
-// kept as it was. Contact's panel is small, so only a frame all of whose drawing in the window lies under it rests and is
-// kept (its keyframes rest; a transition the pointer starts runs on, as it moves what is drawn); one out of it is seen
-// as ever. When what was open closes, the frames are watched again — what was queued while it was open is dropped,
-// what shows at that moment comes in, and what has gone by waits.
+// kept as it was. Contact's panel is small, so only a frame all of whose drawing in the window lies under it is kept
+// and rests (its keyframes rest, unless its way in will lay it where it shows past the panel; a transition the pointer
+// starts runs on, as it moves what is drawn); one out of it is seen as ever. When what was open closes, the frames are
+// watched again — what was queued while it was open is dropped, what shows at that moment comes in, and what has gone
+// by waits.
 let watcher: IntersectionObserver | undefined;
 /** the head line's height the watcher was made for */
 let under = 0;
@@ -128,23 +129,42 @@ const numberIn = (v: string) => {
 	const n = parseFloat(v);
 	return Number.isFinite(n) ? n : 0;
 };
-const turnOf = (st: CSSStyleDeclaration) => {
-	const m = /^(-?[\d.]+(?:e[-+]?\d+)?)deg$/.exec(st.rotate);
-	return m ? parseFloat(m[1]) : 0;
+/** an angle as the page works it out, in degrees (none: 0) */
+const degreesOf = (v: string) => {
+	const m = /^(-?[\d.]+(?:e[-+]?\d+)?)(deg|rad|grad|turn)$/.exec(v.trim());
+	if (!m) return 0;
+	const n = parseFloat(m[1]);
+	return m[2] === 'deg' ? n : m[2] === 'rad' ? (n * 180) / Math.PI : m[2] === 'grad' ? n * 0.9 : n * 360;
 };
 const sizeOf = (st: CSSStyleDeclaration) => (st.scale === 'none' ? 1 : numberIn(st.scale) || 1);
 
-/** the box of a frame as drawn, from its upright bounds on the screen */
-const drawnOf = (el: Element, box: Element, at: DOMRectReadOnly): Drawn => {
+/** a box of these sides and corners, turned (degrees) and sized about a middle */
+const shapeAt = (cx: number, cy: number, w: number, h: number, r: number[], deg: number, s: number): Drawn => {
+	const turn = (deg * Math.PI) / 180;
+	return { cx, cy, cos: Math.cos(turn), sin: Math.sin(turn), s, w, h, r };
+};
+
+/** the upright bounds a shape fills on the screen */
+const boundsOf = (d: Drawn) => {
+	const c = Math.abs(d.cos);
+	const n = Math.abs(d.sin);
+	const hw = (d.s * (c * d.w + n * d.h)) / 2;
+	const hh = (d.s * (n * d.w + c * d.h)) / 2;
+	return new DOMRect(d.cx - hw, d.cy - hh, 2 * hw, 2 * hh);
+};
+
+/** The box of a frame as drawn now, from its upright bounds on the screen; and, while its way in turns or sizes it, as it
+ * will lie when the way in has played: at the turn its form gives it at rest (`--pic-turn`, frame.css) and at its own
+ * size, about the same middle (a form that turns its frame draws in the whole of it, and it turns about its middle). */
+const drawnOf = (el: HTMLElement, box: Element, at: DOMRectReadOnly): [Drawn, Drawn?] => {
 	const fs = getComputedStyle(el);
 	const bs = getComputedStyle(box);
-	const turn = ((turnOf(fs) + turnOf(bs)) * Math.PI) / 180;
+	const own = degreesOf(bs.rotate);
+	const deg = degreesOf(fs.rotate) + own;
 	const s = sizeOf(fs) * sizeOf(bs);
-	const cos = Math.cos(turn);
-	const sin = Math.sin(turn);
 	// the box's own sides, from the upright bounds its turned self fills
-	const c = Math.abs(cos);
-	const n = Math.abs(sin);
+	const c = Math.abs(Math.cos((deg * Math.PI) / 180));
+	const n = Math.abs(Math.sin((deg * Math.PI) / 180));
 	const det = c * c - n * n;
 	const bw = at.width / s;
 	const bh = at.height / s;
@@ -160,7 +180,15 @@ const drawnOf = (el: Element, box: Element, at: DOMRectReadOnly): Drawn => {
 	// corners that together pass a side are drawn smaller, all by the same share (as CSS does)
 	const fit = (side: number, a: number, b: number) => (a + b > side ? side / (a + b) : 1);
 	const f = Math.min(fit(w, r[0], r[2]), fit(w, r[6], r[4]), fit(h, r[1], r[7]), fit(h, r[3], r[5]));
-	return { cx: at.left + at.width / 2, cy: at.top + at.height / 2, cos, sin, s, w, h, r: r.map((v) => v * f) };
+	const cx = at.left + at.width / 2;
+	const cy = at.top + at.height / 2;
+	const corners = r.map((v) => v * f);
+	const now = shapeAt(cx, cy, w, h, corners, deg, s);
+	if (el.dataset.picIn === undefined) return [now];
+	const restDeg = degreesOf(fs.getPropertyValue('--pic-turn')) + own;
+	const restSize = sizeOf(bs);
+	if (Math.abs(restDeg - deg) < 1e-3 && Math.abs(restSize - s) < 1e-4) return [now];
+	return [now, shapeAt(cx, cy, w, h, corners, restDeg, restSize)];
 };
 
 /** the box upright: does a piece of the rectangle (in the box's own measure, from its middle) lie inside its corners */
@@ -256,17 +284,29 @@ const meets = (d: Drawn, q: Rect) => {
 	return g < 0 || g < round;
 };
 
-/** All of a frame that is in the window lies under the panel: what of it shows outside the panel is none of what the
- * frame draws (a ring's or an arch's empty corners, the corners a tilted print leaves). */
-const hidden = (el: Element, box: Element, part: DOMRectReadOnly, bounds: DOMRectReadOnly, at: DOMRectReadOnly) => {
+/** two rectangles share some area */
+const crosses = (a: DOMRectReadOnly, b: DOMRectReadOnly) =>
+	Math.min(a.right, b.right) > Math.max(a.left, b.left) && Math.min(a.bottom, b.bottom) > Math.max(a.top, b.top);
+
+/** None of a shape shows past the panel: what of its part in the window lies outside the panel is none of what it draws
+ * (a ring's or an arch's empty corners, the corners a tilted print leaves). Out of the window, none of it shows. */
+const coveredBy = (d: Drawn, part: DOMRectReadOnly | null, at: DOMRectReadOnly) => {
+	if (!part) return true;
 	const out = outside(part, at);
-	if (out.length === 0) return true;
-	// clear of the panel: shown as the watcher saw it
-	if (Math.min(part.right, at.right) <= Math.max(part.left, at.left) || Math.min(part.bottom, at.bottom) <= Math.max(part.top, at.top))
-		return false;
-	const d = drawnOf(el, box, bounds);
-	return !out.some((q) => meets(d, q));
+	return out.length === 0 || (crosses(part, at) && !out.some((q) => meets(d, q)));
 };
+
+/** How a frame in the window lies under Contact's panel: `hid`, all of what it draws there lies under it now (it is not
+ * seen for the first time); `rests`, so it will also when its way in has played (its keyframes rest — resting a way in
+ * that has turned or sized the frame to lie under the panel would keep it there, though its place shows past it). */
+const underOf = (el: HTMLElement, box: Element, part: DOMRectReadOnly, bounds: DOMRectReadOnly, at: DOMRectReadOnly) => {
+	// clear of the panel: shown as the watcher saw it
+	if (!crosses(part, at)) return clear;
+	const [now, rest] = drawnOf(el, box, bounds);
+	const hid = coveredBy(now, part, at);
+	return { hid, rests: hid && (!rest || coveredBy(rest, partOf(boundsOf(rest)), at)) };
+};
+const clear = { hid: false, rests: false };
 
 /** watches, while frames are watched, for a menu or a panel to open or close */
 let cover: MutationObserver | undefined;
@@ -325,26 +365,50 @@ const changing = () => {
 	return false;
 };
 
+/** a keyframe animation that moves, turns, sizes or rounds what a frame draws (e's print laid down, a's pebble breathing) */
+const shaping = new WeakMap<Animation, boolean>();
+const shapes = /^(rotate|scale|translate|transform|border\w*Radius|--pic-drawn-\w+)$/;
+const reshapes = (a: Animation) => {
+	let v = shaping.get(a);
+	if (v === undefined) {
+		const steps = a.effect instanceof KeyframeEffect ? a.effect.getKeyframes() : [];
+		v = steps.some((k) => Object.keys(k).some((p) => shapes.test(p)));
+		shaping.set(a, v);
+	}
+	return v;
+};
+/** the frame's own keyframes are reshaping it */
+const reshaping = (el: HTMLElement) =>
+	el.getAnimations().some((a) => a instanceof CSSAnimation && a.playState === 'running' && reshapes(a));
+/** a frame stands at or near the panel: by a tenth of its size, more than a way in grows or turns it */
+const near = (b: DOMRectReadOnly, p: DOMRectReadOnly) => {
+	const m = 0.1 * Math.max(b.width, b.height);
+	return b.left - m < p.right && b.right + m > p.left && b.top - m < p.bottom && b.bottom + m > p.top;
+};
+
 // While Contact's panel is open, the frames in the window are looked at again whenever what they draw may have moved
 // against it (the watcher reports only what crosses the window's edges): as the page scrolls or the window changes, as
 // the pointer comes onto or leaves something (a hover sizes b's ring and lifts e's print), and frame by frame while a
-// transition runs. One that goes wholly under the panel rests, and one that comes out of it is seen.
+// transition runs or while keyframes at the panel reshape a frame. One that goes wholly under the panel rests (unless
+// its way in will lay it where it shows), and one that comes out of it is seen.
 let looking = 0;
 const lookNow = () => {
 	looking = 0;
 	if (!panel || over) return;
 	const at = panel.getBoundingClientRect();
 	const came: HTMLElement[] = [];
+	let again = false;
 	for (const [el, box] of watching) {
 		if (el.dataset.picLive === undefined) continue;
 		const bounds = box.getBoundingClientRect();
 		const part = partOf(bounds);
-		const hid = part !== null && hidden(el, box, part, bounds, at);
-		hide(el, hid);
-		if (!hid && part && !seen.has(el) && see(el)) came.push(el);
+		const u = part ? underOf(el, box, part, bounds, at) : clear;
+		hide(el, u.rests);
+		if (part && !u.hid && !seen.has(el) && see(el)) came.push(el);
+		if (!again && el.dataset.picHid === undefined && near(bounds, at) && reshaping(el)) again = true;
 	}
 	for (const el of came) settle(el);
-	if (changing()) look();
+	if (again || changing()) look();
 };
 const look = () => {
 	if (!looking) looking = requestAnimationFrame(lookNow);
@@ -396,18 +460,21 @@ const report = (entries: IntersectionObserverEntry[]) => {
 		const now = shows(e);
 		if (now) el.dataset.picLive = '';
 		else delete el.dataset.picLive;
-		hide(el, now && at !== undefined && hidden(el, e.target, e.intersectionRect, e.boundingClientRect, at));
+		const u = now && at !== undefined ? underOf(el, e.target, e.intersectionRect, e.boundingClientRect, at) : clear;
+		hide(el, u.rests);
 		if (seen.has(el)) continue;
 		if (!now) {
 			waiting.add(el);
 			el.dataset.picWait = '';
 			continue;
 		}
-		if (covered() || el.dataset.picHid !== undefined) continue;
+		if (covered() || u.hid) continue;
 		if (see(el)) came.push(el);
 	}
 	// the ways in are read when every frame of the report is marked: the page's style is worked out once for them all
 	for (const el of came) settle(el);
+	// under Contact's panel, what the report set going is followed (a way in begun by it, a breath come into the window)
+	if (panel) look();
 };
 
 const make = (one: Element) => {
