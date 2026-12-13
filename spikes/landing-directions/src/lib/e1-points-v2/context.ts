@@ -49,8 +49,10 @@ export type Span = readonly [number, number];
  *  before its start, whatever the frame's shape. Such a place has a view of its own at the head of its page
  *  (places.ts `head`), and stills of its own there. */
 const CHARTS: Partial<Record<TopicId, { stage: Span; head: Span; top: number }>> = {
-	// (the chart stands in the upper third of the stills: 0.11–0.33 of a wide one's height, 0.09–0.24 of a tall one's)
-	probabilistic: { stage: [0.087, 0.913], head: [0.425, 0.959], top: 0.1 }
+	// (the chart stands in the upper third of the stills: 0.12–0.325 of a wide one's height, 0.12–0.24 of a tall
+	// one's; `top` centres it in the least share of a wide still the plain landing shows — 0.233, a frame 82vh high
+	// at 2560×400 — and keeps it whole in every larger share)
+	probabilistic: { stage: [0.087, 0.913], head: [0.425, 0.959], top: 0.138 }
 };
 
 /** The span of the chart in a wide still of a place, if it holds one. */

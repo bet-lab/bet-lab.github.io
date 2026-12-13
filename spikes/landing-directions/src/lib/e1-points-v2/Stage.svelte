@@ -314,13 +314,13 @@
 			eng.resize(w, h);
 			full = { x: 0, y: 0, w, h };
 			const o = pin.getBoundingClientRect();
-			// the words where they rest: the rise a frame may be giving them is left out
-			const rises = words.map((el) => el.style.transform);
-			for (const el of words) el.style.transform = 'none';
+			// the words and the opening where they rest: the rise or the climb a frame may be giving them is left out
+			const moved = [...words, open], rises = moved.map((el) => el.style.transform);
+			for (const el of moved) el.style.transform = 'none';
 			wordRects = words.map((el) => within(el, o));
-			words.forEach((el, i) => (el.style.transform = rises[i]));
-			doorRects = pics.map((el) => within(el, o));
 			openRect = within(open, o);
+			moved.forEach((el, i) => (el.style.transform = rises[i]));
+			doorRects = pics.map((el) => within(el, o));
 			railY = within(rail, o).y;
 			headH = parseFloat(getComputedStyle(track).getPropertyValue('--head')) || 64;
 			({ recede, far, nudge, drop, from: from0 } = clearOf(o));
