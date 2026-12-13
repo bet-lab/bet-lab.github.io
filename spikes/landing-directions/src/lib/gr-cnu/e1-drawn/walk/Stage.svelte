@@ -557,7 +557,7 @@
 	   ground. The box's lower edge melts into the ground. */
 	@media (max-aspect-ratio: 1/1) {
 		.stage {
-			--panel: clamp(232px, 32svh, 320px);
+			--panel: clamp(260px, 32svh, 320px);
 			--box-h: calc(100svh - var(--panel));
 			background: var(--ground);
 		}
