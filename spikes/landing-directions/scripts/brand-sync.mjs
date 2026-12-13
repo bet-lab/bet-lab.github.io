@@ -144,7 +144,7 @@ const smallCut = sizes.map((opsz) => {
 	return [Math.round(opsz * (ascender / upm) * 100) / 100, gain];
 });
 for (let i = 1; i < smallCut.length; i++)
-	if (!(smallCut[i][0] > smallCut[i - 1][0] && smallCut[i][1] <= smallCut[i - 1][1]))
+	if (!(smallCut[i][0] > smallCut[i - 1][0] && smallCut[i][1] < smallCut[i - 1][1]))
 		fail(`the small cut should open as the wordmark gets smaller: ${JSON.stringify(smallCut)}`);
 if (smallCut.at(-1)[1] !== 0) fail('the largest small-cut state should match the normal cut');
 
@@ -216,6 +216,24 @@ for (const g of glyphs) {
 			} else if (!(off <= 0.05)) fail(`${g.ch} at S ${S} is ${off.toFixed(2)} units from the same letter in the small cut (opsz ${opsz})`);
 		});
 	});
+}
+
+// The redrawn stroke opens the same way everywhere: the way it moved from the normal cut at one
+// weight is the way it moved at the next weight and at the next size (a stroke that closed up
+// where its neighbours opened is not the brand's small cut, however far it moved).
+for (const g of glyphs) {
+	if (!g.small) continue;
+	const [lo, hi] = SMALL_MOVES[g.ch];
+	const moved = g.small.map((rows) => rows.map((nums, k) => nums.slice(1 + lo, 2 + hi).map((v, i) => v - g.at[k][1 + lo + i])));
+	const dot = (a, b) => a.reduce((sum, v, i) => sum + v * b[i], 0);
+	moved.forEach((rows, si) =>
+		rows.forEach((d, k) => {
+			// (the largest size has not moved at all, and is held to the normal cut above)
+			if (si === moved.length - 1) return;
+			if (k && dot(d, rows[k - 1]) <= 0) fail(`${g.ch}'s redrawn stroke at S ${g.weights[k]}, opsz ${sizes[si]} does not open the way it does at S ${g.weights[k - 1]}`);
+			if (si && dot(d, moved[si - 1][k]) <= 0) fail(`${g.ch}'s redrawn stroke at S ${g.weights[k]}, opsz ${sizes[si]} does not open the way it does at opsz ${sizes[si - 1]}`);
+		}),
+	);
 }
 
 // The path data also gives the letters at weights between the masters, straight from the brand's
@@ -304,7 +322,7 @@ const svg = read(logo);
 // the paths are read as they stand, so nothing may move or clip them from outside
 // — the file is exactly a root svg with a viewBox and one plain path per letter, nothing else
 // (no style, nested svg, comment, group, clip or mask), or it stops here
-if (!/^\s*<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" viewBox="0 0 [\d.]+ [\d.]+">(\s*<path fill="#17181b" d="[^"<>]+"\/>)+\s*<\/svg>\s*$/.test(svg))
+if (!/^[ \t\n\r]*<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" viewBox="0 0 [\d.]+ [\d.]+">([ \t\n\r]*<path fill="#17181b" d="[^"<>]+"\/>)+[ \t\n\r]*<\/svg>[ \t\n\r]*$/.test(svg))
 	fail('the logo file is not just a root svg with a viewBox and one plain path per letter: a style, comment, group, clip, mask or nested svg could move or hide what is read as it stands');
 const box = /viewBox="0 0 (\d+(?:\.\d+)?) (\d+(?:\.\d+)?)"/.exec(svg);
 if (!box) fail('the logo file has no viewBox that starts at 0 0');
