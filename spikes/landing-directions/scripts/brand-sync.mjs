@@ -291,7 +291,7 @@ const svg = read(logo);
 // the paths are read as they stand, so nothing may move or clip them from outside
 // — the file is exactly a root svg with a viewBox and one plain path per letter, nothing else
 // (no style, nested svg, comment, group, clip or mask), or it stops here
-if (!/^\s*<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" viewBox="0 0 [\d.]+ [\d.]+">(<path fill="#17181b" d="[^"<>]+"\/>)+<\/svg>\s*$/.test(svg))
+if (!/^\s*<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" viewBox="0 0 [\d.]+ [\d.]+">(\s*<path fill="#17181b" d="[^"<>]+"\/>)+\s*<\/svg>\s*$/.test(svg))
 	fail('the logo file is not just a root svg with a viewBox and one plain path per letter: a style, comment, group, clip, mask or nested svg could move or hide what is read as it stands');
 const box = /viewBox="0 0 (\d+(?:\.\d+)?) (\d+(?:\.\d+)?)"/.exec(svg);
 if (!box) fail('the logo file has no viewBox that starts at 0 0');
@@ -371,7 +371,9 @@ const readFile = (d) => {
 	for (const [, c, rest] of d.matchAll(/([A-Za-z])([^A-Za-z]*)/g)) {
 		const step = FILE_ARITY[c];
 		if (step === undefined) fail(`the logo file uses a path command this does not read: ${c}`);
-		const n = (rest.match(/-?\d*\.?\d+(?:e-?\d+)?/g) ?? []).map(Number);
+		const NUMBER = /-?\d*\.?\d+(?:e-?\d+)?/g;
+		if (rest.replace(NUMBER, '').replace(/[\s,]/g, '')) fail(`the logo file has something in a path that is not a number: ${c}${rest.slice(0, 40)}`);
+		const n = (rest.match(NUMBER) ?? []).map(Number);
 		if (n.some((v) => !Number.isFinite(v)) || (step ? n.length % step || !n.length : n.length)) fail(`the logo file has a malformed ${c}`);
 		if (!step) commands.push([c, []]);
 		// a command letter may be followed by several sets of numbers; after an M the rest are lines
@@ -502,16 +504,22 @@ const turn = (run) => {
 // pair mean something.
 const REACHES_BELOW = ['e'];
 const REACH_TOL = 0.05;
+/** The top and bottom of runs, along the curves themselves (a control point may lie beyond the outline). */
+const checkReach = (ch, runs, what) => {
+	const ys = runs.flat().map((p) => p[1]);
+	const [top, bottom] = [Math.min(...ys), Math.max(...ys)];
+	if (!REACHES_BELOW.includes(ch) && Math.abs(bottom - ascender) > REACH_TOL) fail(`${what}: ${ch} ends at ${bottom}, not on the baseline (${ascender})`);
+	if (REACHES_BELOW.includes(ch) && Math.abs(bottom - (ascender - descender)) > REACH_TOL)
+		fail(`${what}: ${ch} reaches ${bottom} where the path data's descender puts it: ${ascender - descender}`);
+	if ('btl'.includes(ch) && Math.abs(top) > REACH_TOL) fail(`${what}: ${ch} starts at ${top}, not at the top of the box (0)`);
+};
 for (const g of glyphs) {
 	const rows = [...g.at, ...(g.small ?? []).flat()];
-	for (const nums of rows) {
-		// along the curves themselves, not their control points (a control point may lie beyond the outline)
-		const ys = trace(readDrawn(g, nums)).flat().map((p) => p[1]);
-		const [top, bottom] = [Math.min(...ys), Math.max(...ys)];
-		if (!REACHES_BELOW.includes(g.ch) && Math.abs(bottom - ascender) > REACH_TOL) fail(`${g.ch} ends at ${bottom}, not on the baseline (${ascender})`);
-		if (REACHES_BELOW.includes(g.ch) && Math.abs(bottom - (ascender - descender)) > REACH_TOL)
-			fail(`${g.ch} reaches ${bottom} where the path data's descender puts it: ${ascender - descender}`);
-		if ('btl'.includes(g.ch) && Math.abs(top) > REACH_TOL) fail(`${g.ch} starts at ${top}, not at the top of the box (0)`);
+	for (const nums of rows) checkReach(g.ch, trace(readDrawn(g, nums)), 'a master');
+	// and every other state the data draws the letter in (the weights between the masters, at each size)
+	for (const s of data.glyphs[g.ch].filter((t) => t.corner === 100 && t.ebar === 4)) {
+		if (!shaped(s, g.ops)) fail(`${g.ch} at S ${s.S}, opsz ${s.opsz} does not have the commands of the masters`);
+		checkReach(g.ch, trace(readDrawn(g, [s.advance, ...s.commands.flatMap((c) => c.slice(1))])), `${g.ch} at S ${s.S}, opsz ${s.opsz}`);
 	}
 }
 
@@ -600,6 +608,7 @@ let worst = 0;
 	const g = glyphs[GLYPHS.indexOf(ch)];
 	const nums = drawn(g, LOGO_WEIGHT);
 	const [file, ours] = [trace(readFile(paths[i])), trace(readDrawn(g, nums), x)];
+	checkReach(ch, file, `letter ${i + 1} of the logo file`);
 	const name = `letter ${i + 1} (${ch})`;
 	if (file.length !== ours.length) fail(`${name} has ${ours.length} contours, the logo file ${file.length}`);
 	const taken = new Set();
