@@ -193,7 +193,10 @@
 				// the head line stays at the top of the window while the picture leaves under it: the dots
 				// dim where the line is now
 				const gone = Math.max(0, -hero.getBoundingClientRect().top);
-				const sx = Math.min(sway[1], Math.max(sway[0], cx)), sy = Math.min(sway[2], Math.max(-sway[2], cy));
+				// the pointer's pull comes in once the dots have come over the still (the canvas's 0.7 s fade), so that
+				// the two stand together while one gives way to the other
+				const pull = Math.min(1, Math.max(0, (since - 0.05) / 0.7));
+				const sx = pull * Math.min(sway[1], Math.max(sway[0], cx)), sy = pull * Math.min(sway[2], Math.max(-sway[2], cy));
 				const pose: Pose = { ...at, ...settled, cam: [at.cam[0] + sx * MOVE[0], at.cam[1] - sy * MOVE[1], at.cam[2]] };
 				eng.render(
 					[

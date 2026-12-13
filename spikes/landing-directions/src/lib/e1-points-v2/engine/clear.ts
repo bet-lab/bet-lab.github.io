@@ -90,8 +90,13 @@ export function clearing(def: Place, plate: Plate, kind: Kind, full: Rect, pose:
 			for (let d = lo; d <= hi; d += 2) {
 				// the least move that clears the words (right), or brings the far end in (left, as far as `follow`
 				// allows) — which only does where the words are far enough to its left
-				const n = Math.max(CLEAR[0] - gap({ ...pose, back: b / 100, drop: d }), Math.min(0, space), -follow[0]);
+				const least = Math.max(CLEAR[0] - gap({ ...pose, back: b / 100, drop: d }), -follow[0]);
+				let n = Math.max(least, Math.min(0, space));
 				if (n <= space) {
+					// and, where moves that keep all that also keep the drawn-back picture over both edges of the
+					// window, the nearest of those (a bare strip would stay beside the dots)
+					const c0 = Math.max(least, full.w - (q.x + q.w)), c1 = Math.min(space, -q.x);
+					if (c0 <= c1) n = Math.min(c1, Math.max(c0, n));
 					[back, nudge, drop, far] = [b / 100, n, d, true];
 					break search;
 				}
