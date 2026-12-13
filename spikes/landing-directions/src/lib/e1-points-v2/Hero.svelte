@@ -64,9 +64,10 @@
 			// a chart beside the words keeps clear of their lines and stays whole in the window (clear.ts) — the
 			// still is cropped on its own (below), so the view moves as far as that needs either way
 			let settled: Pick<Pose, 'back' | 'nudge' | 'drop'> = {};
-			// how far the pointer may move the camera sideways (as its offset from the middle, -0.5…0.5, below): the
-			// chart moves with it, and is held where its far end stays in the window and the words stay clear of it
-			let sway: [number, number] = [-0.5, 0.5];
+			// how far the pointer may move the camera (as its offset from the middle, -0.5…0.5, below): left and right,
+			// and up or down either way. The chart moves with it, and is held where its far end stays in the window
+			// and the words stay clear of it
+			let sway: [number, number, number] = [-0.5, 0.5, 0.5];
 			const size = () => {
 				const w = hero.clientWidth, h = hero.clientHeight;
 				if (!w || !h) return;
@@ -75,23 +76,37 @@
 				text = { x: r.left - o.left, y: r.top - o.top, w: r.width, h: r.height };
 				headH = parseFloat(getComputedStyle(hero).getPropertyValue('--head')) || 64;
 				const chart = def.clear?.head;
-				sway = [-0.5, 0.5];
+				sway = [-0.5, 0.5, 0.5];
 				if (chart && kind === 'wide') {
 					const { photo, gap, back, nudge, drop } = clearing(def, eng.plateOf(topic.id), kind, { x: 0, y: 0, w, h }, at, chart, linesOf(words, o), headH, [Infinity, Infinity]);
 					settled = { back, nudge, drop };
 					// the camera moved by c (world units) moves a point z off it by f·c/z px (the dots' lens, f the
-					// photograph's height ÷ LENS_K): the chart sideways by kx px for each unit of the pointer's offset,
-					// and up or down by ky px at most
+					// photograph's height ÷ LENS_K): the chart by kx px sideways and ky px up or down for each unit
+					// of the pointer's offset
 					const z = eng.depthOf(topic.id);
 					if (z) {
-						const pose = { ...at, ...settled }, q = photo(pose), f = q.h / LENS_K;
-						const kx = (f * MOVE[0]) / (z - at.cam[2]), ky = (f * MOVE[1] * 0.5) / (z - at.cam[2]);
+						const pose = { ...at, ...settled }, q = photo(pose), px = q.h / LENS_K / (z - at.cam[2]);
+						const kx = px * MOVE[0], ky = px * MOVE[1];
+						// what the chart keeps from the words settled (24 px, or less if it had less) it keeps: up or
+						// down as far as the band of each line, widened by that much, still leaves it (the gap only
+						// shrinks as the band widens: the largest such move, found by halves)
+						const want = Math.min(CLEAR[0], gap(pose));
+						let v = ky * 0.5;
+						if (!(gap(pose, 0, 0, v) >= want)) {
+							let lo = 0;
+							for (let i = 0; i < 12; i++) {
+								const m = (lo + v) / 2;
+								if (gap(pose, 0, 0, m) >= want) lo = m;
+								else v = m;
+							}
+							v = lo;
+						}
 						// right (the pointer to the left) as far as the far end's dots stay inside the window (the dots
 						// that run along the futures are about twice the past's, whose reach is REACH); left as far as
-						// the chart keeps from the words what it kept settled (24 px, or less if it had less)
+						// the words, with the chart up or down that much, still leave it the same
 						const right = w - 2 * REACH - (q.x + (at.keep?.[1] ?? 1) * q.w);
-						const left = gap(pose, 0, 0, ky) - Math.min(CLEAR[0], gap(pose));
-						sway = [-Math.min(0.5, Math.max(0, right) / kx), Math.min(0.5, Math.max(0, left) / kx)];
+						const left = gap(pose, 0, 0, v) - want;
+						sway = [-Math.min(0.5, Math.max(0, right) / kx), Math.min(0.5, Math.max(0, left) / kx), Math.min(0.5, v / ky)];
 					}
 				}
 			};
@@ -107,6 +122,9 @@
 			void document.fonts?.ready.then(() => {
 				if (!ctl.signal.aborted) size();
 			});
+			// a font that comes in later (the other language's, after a switch) may move the lines' ends without
+			// changing the words' box
+			document.fonts?.addEventListener('loadingdone', size);
 			let seen = true;
 			const io = new IntersectionObserver(([e]) => (seen = e.isIntersecting));
 			io.observe(hero);
@@ -146,8 +164,8 @@
 				// the head line stays at the top of the window while the picture leaves under it: the dots
 				// dim where the line is now
 				const gone = Math.max(0, -hero.getBoundingClientRect().top);
-				const sx = Math.min(sway[1], Math.max(sway[0], cx));
-				const pose: Pose = { ...at, ...settled, cam: [at.cam[0] + sx * MOVE[0], at.cam[1] - cy * MOVE[1], at.cam[2]] };
+				const sx = Math.min(sway[1], Math.max(sway[0], cx)), sy = Math.min(sway[2], Math.max(-sway[2], cy));
+				const pose: Pose = { ...at, ...settled, cam: [at.cam[0] + sx * MOVE[0], at.cam[1] - sy * MOVE[1], at.cam[2]] };
 				eng.render(
 					[
 						{
@@ -176,6 +194,7 @@
 				io.disconnect();
 				ro.disconnect();
 				mo.disconnect();
+				document.fonts?.removeEventListener('loadingdone', size);
 				unwatch();
 				ctl.abort();
 				hero.removeEventListener('pointermove', onMove);
