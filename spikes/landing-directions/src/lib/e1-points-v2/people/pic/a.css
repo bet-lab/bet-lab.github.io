@@ -64,9 +64,10 @@
 	:root[data-pics='a'] [data-frame='head'][data-pic-live] {
 		animation-duration: 17s;
 	}
+	/* waiting is out of sight whatever points at the card (its name may be in the window before its picture) */
 	:root[data-pics='a'] [data-frame][data-pic-wait] img {
-		opacity: 0;
-		scale: 1.22;
+		opacity: 0 !important;
+		scale: 1.22 !important;
 	}
 	:root[data-pics='a'] [data-frame][data-pic-in] img {
 		animation: pic-a-in 0.95s var(--ease) calc(var(--k) * 90ms) backwards;

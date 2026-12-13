@@ -100,10 +100,11 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
+	/* waiting is out of sight whatever points at the card or reaches it by keyboard */
 	:root[data-pics='c'] [data-frame][data-pic-wait] {
-		--pic-dot: 0px;
-		--pic-core: 0%;
-		--pic-mid: 0;
+		--pic-dot: 0px !important;
+		--pic-core: 0% !important;
+		--pic-mid: 0 !important;
 	}
 	:root[data-pics='c'] [data-frame][data-pic-in] {
 		animation: pic-c-in 1.3s var(--ease) calc(var(--k) * 90ms) backwards;
