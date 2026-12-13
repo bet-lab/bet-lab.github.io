@@ -49,6 +49,9 @@ export type FlowData = {
 	f: Float32Array;
 	/** colA, colB */
 	c: Uint8Array;
+	/** how far off (world units, along the view) the part that has to stay whole in view lies — the chart of a place
+	 *  that holds one — so that a camera moved by the pointer can be held where that part stays in */
+	depth?: number;
 };
 
 type GPU = { vao: WebGLVertexArrayObject; bufs: WebGLBuffer[]; count: number };

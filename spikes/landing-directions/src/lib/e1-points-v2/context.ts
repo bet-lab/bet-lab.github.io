@@ -16,7 +16,8 @@ export type Site = {
 	to: (path?: string, terms?: Record<string, string>) => string;
 	/** The page under the site's root that is open, without the language ('research/', ''). */
 	readonly path: string;
-	/** The query of the open address ('?area=…', or ''), which the other language's link keeps. */
+	/** The query of the open address ('?area=…', or ''), which the other language's link keeps — less a key that
+	 *  picks nothing any more (`prob`). */
 	readonly search: string;
 };
 

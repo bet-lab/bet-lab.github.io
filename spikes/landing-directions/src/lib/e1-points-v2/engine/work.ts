@@ -200,15 +200,15 @@ export function outlook(cloud: Cloud, wins: Win[], seed: number, o: ChartSpec, l
 	// no lines: the last of the past held bright, and the futures open from it at once
 	dot(P(xn, now), 1.7, [255, 226, 176, 255], landed, 0.3);
 	fan(fl, P, xn, now, size, across, rand, o.futures, size * o.runner, landed);
-	return fl.data();
+	return { ...fl.data(), depth: zc };
 }
 
 type Rand = () => number;
 type At = (x: number, y: number) => V3;
 
 /** a dot that runs again and again along a path made of pieces (each a cubic Bézier, with its colours at
- *  either end), from `from` until `until` (0: on and on); a short tail follows it */
-function run(fl: Flow, pieces: { p: [V3, V3, V3, V3]; ca: RGBA; cb: RGBA; len: number }[], from: number, until: number, travel: number, period: number, size: number, rand: Rand) {
+ *  either end), from `from` on; a short tail follows it */
+function run(fl: Flow, pieces: { p: [V3, V3, V3, V3]; ca: RGBA; cb: RGBA; len: number }[], from: number, travel: number, period: number, size: number, rand: Rand) {
 	const total = pieces.reduce((s, q) => s + q.len, 0);
 	const phase = rand() * period;
 	for (const [lag, a, r] of [[0, 1, 2.1], [0.05, 0.6, 1.7], [0.1, 0.36, 1.4], [0.15, 0.18, 1.15]] as const) {
@@ -216,7 +216,7 @@ function run(fl: Flow, pieces: { p: [V3, V3, V3, V3]; ca: RGBA; cb: RGBA; len: n
 		pieces.forEach((q, j) => {
 			const d = (travel * q.len) / total;
 			const ends = (j === 0 ? 0.1 : 0) + (j === pieces.length - 1 ? 0.2 : 0);
-			fl.add(q.p[0], q.p[1], q.p[2], q.p[3], [t, d, period, 6 + ends], [rand(), size * r, until, 1], tone(q.ca, a), tone(q.cb, a));
+			fl.add(q.p[0], q.p[1], q.p[2], q.p[3], [t, d, period, 6 + ends], [rand(), size * r, 0, 1], tone(q.ca, a), tone(q.cb, a));
 			t += d;
 		});
 	}
@@ -276,7 +276,7 @@ function fan(fl: Flow, P: At, xn: number, now: number, size: number, across: (a:
 		});
 		let qm = 0;
 		for (let j = 0; j < K; j++) qm += outer(ys, (j + 0.5) / K) / K;
-		for (let r = 0; r < 2; r++) run(fl, lane, reached + SPREAD_RUN, 0, 3.4, 4.4, rs * (1 - 0.25 * qm), rand);
+		for (let r = 0; r < 2; r++) run(fl, lane, reached + SPREAD_RUN, 3.4, 4.4, rs * (1 - 0.25 * qm), rand);
 	});
 }
 

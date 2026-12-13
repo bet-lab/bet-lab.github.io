@@ -19,10 +19,14 @@
 	// The query is read in the browser: the pages are written out ahead of time, without one (an effect
 	// does not run while a page is written out). It follows the address however it changes, also on a
 	// way back the router takes without a navigation — after the page has come alive, not while it does:
-	// a picture's address that already differs then is not mended.
+	// a picture's address that already differs then is not mended. The key that once picked a way of the
+	// probability place (`prob`) picks nothing now, and is not carried on.
 	let search = $state('');
 	$effect(() => {
-		search = page.url.search;
+		const q = new URLSearchParams(page.url.search);
+		q.delete('prob');
+		const s = q.toString();
+		search = s ? `?${s}` : '';
 	});
 	// The document follows the reader from one language to the other, and is handed back as it was
 	// on leaving the site.

@@ -11,7 +11,7 @@ export const CLEAR: [number, number] = [24, 16];
  *  about the radius of the past's dots and their soft edge, where they come nearest the words (a little more
  *  would bring the chart down under the words on windows where it passes over them, 1366×768 for one, and its
  *  dots there stand more than 16 px from them) */
-const REACH = 2.5;
+export const REACH = 2.5;
 /** the chart's far end stays within this share of the window's width */
 const IN = 0.985;
 
@@ -44,7 +44,8 @@ export function linesOf(el: HTMLElement, o: DOMRect): Rect[] {
  * the chart is then still over the words, its top under the head line, or its far end out, the picture draws back
  * further about the chart's upper left corner (`back`, from 1.00 in steps of 0.01 down to 0.60) by the least that
  * lets it stand between the head line and 24 px above the bottom, keep clear of the words and keep its far end
- * in, moving right and down as far as that needs, past what `follow` allows (`far`: a still then moves and draws
+ * in, moving down and sideways as far as that needs — right to clear the words, or left where its far end is out
+ * at that size and the words leave room for that — past what `follow` allows (`far`: a still then moves and draws
  * back with the dots). Where no such step is found, the view keeps what the steps before gave.
  *
  * Also returns the sums it uses, for the words' timing on the stage: `photo` (the plate's rect in a view) and
@@ -84,7 +85,9 @@ export function clearing(def: Place, plate: Plate, kind: Kind, full: Rect, pose:
 			const hi = full.h - CLEAR[0] - (q.y + chart.base * q.h);
 			const space = full.w * IN - endOf(q);
 			for (let d = lo; d <= hi; d += 2) {
-				const n = Math.max(0, CLEAR[0] - gap({ ...pose, back: b / 100, drop: d }));
+				// the least move that clears the words (right), or brings the far end in (left) — which only does
+				// where the words are far enough to its left
+				const n = Math.max(CLEAR[0] - gap({ ...pose, back: b / 100, drop: d }), Math.min(0, space));
 				if (n <= space) {
 					[back, nudge, drop, far] = [b / 100, n, d, true];
 					break search;

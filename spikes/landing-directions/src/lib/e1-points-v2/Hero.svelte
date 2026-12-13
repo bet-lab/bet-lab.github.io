@@ -6,7 +6,8 @@
 	import type { Topic } from '#lib/site/topics.js';
 	import { getSite, media, spanOf, still, WIDE } from './context.js';
 	import { say } from './copy.js';
-	import { clearing, linesOf } from './engine/clear.js';
+	import { clearing, CLEAR, linesOf, REACH } from './engine/clear.js';
+	import { LENS_K } from './engine/cloud.js';
 	import { Points, watchRatio } from './engine/engine.js';
 	import { GRAIN } from './engine/grain.js';
 	import { placeOf, type Pose } from './engine/places.js';
@@ -17,6 +18,9 @@
 	const lang = $derived(site.lang);
 	// where the wide still's chart lies, if it holds one: the CSS below crops it for the box's size
 	const span = $derived(spanOf(topic.id, true));
+	/** how far the pointer moves the camera (world units for each unit of its offset from the middle, -0.5…0.5):
+	 *  sideways, and up or down */
+	const MOVE = [0.05, 0.012] as const;
 
 	const scene: Attachment<HTMLElement> = (hero) => {
 		const less = matchMedia('(prefers-reduced-motion: reduce)');
@@ -44,7 +48,11 @@
 			const ctl = new AbortController();
 			let ready = false, since = 0;
 			eng.load(topic.id, ctl.signal).then(
-				() => (ready = true),
+				() => {
+					ready = true;
+					// the chart's depth is known now: how far the pointer may move it (below)
+					size();
+				},
 				() => {
 					// the place's media could not be had: the still stays, and this run lets go of its
 					// loop and its drawing surface (a run that has been stopped already is left alone)
@@ -56,6 +64,9 @@
 			// a chart beside the words keeps clear of their lines and stays whole in the window (clear.ts) — the
 			// still is cropped on its own (below), so the view moves as far as that needs either way
 			let settled: Pick<Pose, 'back' | 'nudge' | 'drop'> = {};
+			// how far the pointer may move the camera sideways (as its offset from the middle, -0.5…0.5, below): the
+			// chart moves with it, and is held where its far end stays in the window and the words stay clear of it
+			let sway: [number, number] = [-0.5, 0.5];
 			const size = () => {
 				const w = hero.clientWidth, h = hero.clientHeight;
 				if (!w || !h) return;
@@ -64,13 +75,33 @@
 				text = { x: r.left - o.left, y: r.top - o.top, w: r.width, h: r.height };
 				headH = parseFloat(getComputedStyle(hero).getPropertyValue('--head')) || 64;
 				const chart = def.clear?.head;
+				sway = [-0.5, 0.5];
 				if (chart && kind === 'wide') {
-					const { back, nudge, drop } = clearing(def, eng.plateOf(topic.id), kind, { x: 0, y: 0, w, h }, at, chart, linesOf(words, o), headH, [Infinity, Infinity]);
+					const { photo, gap, back, nudge, drop } = clearing(def, eng.plateOf(topic.id), kind, { x: 0, y: 0, w, h }, at, chart, linesOf(words, o), headH, [Infinity, Infinity]);
 					settled = { back, nudge, drop };
+					// the camera moved by c (world units) moves a point z off it by f·c/z px (the dots' lens, f the
+					// photograph's height ÷ LENS_K): the chart sideways by kx px for each unit of the pointer's offset,
+					// and up or down by ky px at most
+					const z = eng.depthOf(topic.id);
+					if (z) {
+						const pose = { ...at, ...settled }, q = photo(pose), f = q.h / LENS_K;
+						const kx = (f * MOVE[0]) / (z - at.cam[2]), ky = (f * MOVE[1] * 0.5) / (z - at.cam[2]);
+						// right (the pointer to the left) as far as the far end's dots stay inside the window (the dots
+						// that run along the futures are about twice the past's, whose reach is REACH); left as far as
+						// the chart keeps from the words what it kept settled (24 px, or less if it had less)
+						const right = w - 2 * REACH - (q.x + (at.keep?.[1] ?? 1) * q.w);
+						const left = gap(pose, 0, 0, ky) - Math.min(CLEAR[0], gap(pose));
+						sway = [-Math.min(0.5, Math.max(0, right) / kx), Math.min(0.5, Math.max(0, left) / kx)];
+					}
 				}
 			};
+			// the words are measured again when they change (the other language) or are laid out anew (a font
+			// that has come in), as well as when the head does
 			const ro = new ResizeObserver(size);
 			ro.observe(hero);
+			ro.observe(words);
+			const mo = new MutationObserver(size);
+			mo.observe(words, { subtree: true, childList: true, characterData: true });
 			size();
 			const unwatch = watchRatio(size);
 			void document.fonts?.ready.then(() => {
@@ -115,7 +146,8 @@
 				// the head line stays at the top of the window while the picture leaves under it: the dots
 				// dim where the line is now
 				const gone = Math.max(0, -hero.getBoundingClientRect().top);
-				const pose: Pose = { ...at, ...settled, cam: [at.cam[0] + cx * 0.05, at.cam[1] - cy * 0.012, at.cam[2]] };
+				const sx = Math.min(sway[1], Math.max(sway[0], cx));
+				const pose: Pose = { ...at, ...settled, cam: [at.cam[0] + sx * MOVE[0], at.cam[1] - cy * MOVE[1], at.cam[2]] };
 				eng.render(
 					[
 						{
@@ -143,6 +175,7 @@
 				cancelAnimationFrame(raf);
 				io.disconnect();
 				ro.disconnect();
+				mo.disconnect();
 				unwatch();
 				ctl.abort();
 				hero.removeEventListener('pointermove', onMove);
