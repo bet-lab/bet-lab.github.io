@@ -8,7 +8,7 @@
 	import { say } from './copy.js';
 	import { clearing, CLEAR, linesOf, REACH } from './engine/clear.js';
 	import { LENS_K } from './engine/cloud.js';
-	import { Points, watchRatio } from './engine/engine.js';
+	import { frameOf, Points, watchRatio } from './engine/engine.js';
 	import { GRAIN } from './engine/grain.js';
 	import { placeOf, type Pose } from './engine/places.js';
 
@@ -25,10 +25,19 @@
 	const scene: Attachment<HTMLElement> = (hero) => {
 		const less = matchMedia('(prefers-reduced-motion: reduce)');
 		let stop: (() => void) | undefined;
+		const poster = hero.querySelector<HTMLElement>('.poster img')!;
+		/** the still where the dots' view puts the plate (`box`), or cropped by its CSS (none) */
+		const place = (box?: { x: number; y: number; w: number; h: number }) => {
+			poster.style.left = box ? `${box.x.toFixed(1)}px` : '';
+			poster.style.top = box ? `${box.y.toFixed(1)}px` : '';
+			poster.style.width = box ? `${box.w.toFixed(1)}px` : '';
+			poster.style.height = box ? `${box.h.toFixed(1)}px` : '';
+		};
 		const begin = () => {
 			stop?.();
 			stop = undefined;
 			hero.classList.remove('live');
+			place();
 			if (less.matches) return;
 			// An engine that has gone leaves its canvas with a context that stays lost, so each start
 			// draws on a new one.
@@ -78,8 +87,17 @@
 				const chart = def.clear?.head;
 				sway = [-0.5, 0.5, 0.5];
 				if (chart && kind === 'wide') {
-					const { photo, gap, back, nudge, drop } = clearing(def, eng.plateOf(topic.id), kind, { x: 0, y: 0, w, h }, at, chart, linesOf(words, o), headH, [Infinity, Infinity]);
+					const plate = eng.plateOf(topic.id);
+					const { photo, gap, back, nudge, drop, far } = clearing(def, plate, kind, { x: 0, y: 0, w, h }, at, chart, linesOf(words, o), headH, [Infinity, Infinity]);
 					settled = { back, nudge, drop };
+					// where the view draws back further (`far`), the still — the head's view in a frame of 1440 × 792,
+					// as it was taken — is drawn whole where the dots put the plate, so that the two stay together as
+					// one gives way to the other (the head clips what falls outside). Anywhere else its CSS crop stands:
+					// it covers the head, which the plate it holds would not where the dots draw back for a narrow head
+					if (far) {
+						const q = photo({ ...at, ...settled }), c = frameOf(def, plate, kind, { x: 0, y: 0, w: 1440, h: 792 }, at).photo, k = q.w / c.w;
+						place({ x: q.x - c.x * k, y: q.y - c.y * k, w: 1440 * k, h: 792 * k });
+					} else place();
 					// the camera moved by c (world units) moves a point z off it by f·c/z px (the dots' lens, f the
 					// photograph's height ÷ LENS_K): the chart by kx px sideways and ky px up or down for each unit
 					// of the pointer's offset

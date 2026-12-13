@@ -32,12 +32,12 @@
 				return k;
 			}
 		};
-		const s = page.url.search
-			.slice(1)
-			.split('&')
-			.filter((part) => part && key(part) !== 'prob')
-			.join('&');
-		search = s ? `?${s}` : '';
+		const parts = page.url.search.slice(1).split('&');
+		if (!parts.some((part) => key(part) === 'prob')) search = page.url.search;
+		else {
+			const s = parts.filter((part) => key(part) !== 'prob').join('&');
+			search = s ? `?${s}` : '';
+		}
 	});
 	// The document follows the reader from one language to the other, and is handed back as it was
 	// on leaving the site.
