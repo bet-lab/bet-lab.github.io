@@ -30,7 +30,9 @@
 	/** Standing still, the pencil's weight in the picture's units. */
 	const weight = $derived(((px < 720 ? 1.5 : 1.8) * part.w) / Math.max(1, px));
 
+	const uid = $props.id();
 	let svg = $state<SVGSVGElement>();
+	let warm = $state<SVGPathElement>();
 	let strokes = $state<SVGGElement>();
 	let last = '';
 
@@ -53,6 +55,8 @@
 		const u = rect.w / Math.max(1, width);
 		const narrow = width < 720;
 		strokes.setAttribute('stroke-width', ((narrow ? 1.5 : 1.8) * u).toFixed(3));
+		// the warm ground comes up once the hand has drawn most of the sheet
+		if (warm) warm.style.opacity = Math.min(1, Math.max(0, (drawn - 0.45) / 0.4)).toFixed(3);
 		const paths = strokes.children;
 		const n = paths.length;
 		for (let i = 0; i < n; i++) {
@@ -87,6 +91,17 @@
 			<rect class="tape" x="-26" y="-7" width="52" height="14" transform={TAPE(pa.x + 8, pa.y + pa.h - 6, 38)} />
 			<rect class="tape" x="-26" y="-7" width="52" height="14" transform={TAPE(pa.x + pa.w - 8, pa.y + pa.h - 6, -38)} />
 		</g>
+	{/if}
+	{#if sheet.warm}
+		<defs>
+			<linearGradient id="warm-{uid}" x1="0" y1="0" x2="0" y2="1">
+				<stop offset="0" stop-color="#e0a050" stop-opacity="0" />
+				<stop offset="0.35" stop-color="#e39445" stop-opacity="0.32" />
+				<stop offset="1" stop-color="#d9772b" stop-opacity="0.62" />
+			</linearGradient>
+			<filter id="soft-{uid}" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="9" /></filter>
+		</defs>
+		<path bind:this={warm} class="warm" d={sheet.warm} fill="url(#warm-{uid})" filter="url(#soft-{uid})" style:opacity={still ? 1 : 0} />
 	{/if}
 	<g bind:this={strokes} class="strokes" stroke-width={still ? weight : 2.4}>
 		{#each sheet.strokes as s, i (i)}
