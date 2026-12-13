@@ -129,6 +129,19 @@ const same = (a, b) => a.length === b.length && a.every((v, i) => Math.abs(v - b
 if (!same(weights, MASTERS)) fail(`the weight masters ${MASTERS} are not all in the path data: it has ${smallWeights}`);
 if (smallWeights.some((S) => S < MASTERS[0] || S > MASTERS.at(-1))) fail(`the path data has small-cut weights outside the masters ${MASTERS}: ${smallWeights}`);
 if (!same(sizes, SMALL_SIZES)) fail(`the small-cut sizes in the path data are ${sizes}, not ${SMALL_SIZES}`);
+// Every letter, at the normal cut and at every small size, is drawn at exactly the weights the font
+// has a state for, said here too: a weight more would be a state the checks below take for one of
+// these or never look at, and one missing would leave a weight unchecked.
+const STATE_WEIGHTS = [32, 40, 48, 56, 64, 72, 80];
+for (const ch of GLYPHS) {
+	const plain = data.glyphs[ch].filter((s) => s.corner === 100 && s.ebar === 4);
+	for (const s of plain) if (s.opsz !== NORMAL && !sizes.includes(s.opsz)) fail(`the path data draws ${ch} at opsz ${s.opsz}, which is neither the normal cut nor a small size`);
+	for (const opsz of [NORMAL, ...sizes]) {
+		const at = plain.filter((s) => s.opsz === opsz).map((s) => positive(s.S, `S of ${ch}`)).sort((a, b) => a - b);
+		if (!same(at, STATE_WEIGHTS)) fail(`the path data draws ${ch} at opsz ${opsz} at S ${at}, not at ${STATE_WEIGHTS}`);
+	}
+}
+for (const ch of Object.keys(MASTERS_OF)) if (MASTERS_OF[ch].some((S) => !STATE_WEIGHTS.includes(S))) fail(`${ch} is carried at a weight the font has no state for`);
 if (!(weights[0] < LOGO_WEIGHT && LOGO_WEIGHT < weights.at(-1))) fail(`the masters ${weights} do not hold the logo weight`);
 const smallCut = sizes.map((opsz) => {
 	const gains = new Set();
@@ -292,6 +305,13 @@ for (const g of glyphs) {
 			const nums = Array.isArray(s.commands) ? s.commands.flatMap((c) => c.slice(1)) : [];
 			if (!shaped(s, g.ops) || nums.length !== ours.length - 1)
 				fail(`${g.ch} at S ${S}, opsz ${opsz} does not have the commands of the masters`);
+			// a letter the small cut only moves is its own normal cut at this weight moved sideways by
+			// half the gap, to the hundredth (as at the masters), not only near the masters' line
+			if (!shaped(plain, g.ops)) fail(`${g.ch} at S ${S}, opsz ${NORMAL} does not have the commands of the masters`);
+			const own = plain.commands.flatMap((c) => c.slice(1));
+			const half = (s.advance - plain.advance) / 2;
+			const moved = Math.max(...nums.map((v, k) => Math.abs(finite(v, `a number of ${g.ch}`) - (finite(own[k], `a number of ${g.ch}`) + (k % 2 ? 0 : half)))));
+			if (!(moved <= 0.05)) fail(`${g.ch} at S ${S}, opsz ${opsz} is ${moved.toFixed(2)} units from its own normal cut moved sideways by half the gap`);
 			const off = Math.max(...nums.map((v, k) => Math.abs(finite(v, `a number of ${g.ch}`) - (ours[k + 1] + (k % 2 ? 0 : shift)))));
 			if (!(off <= TOLERANCE)) fail(`${g.ch} at S ${S}, opsz ${opsz} is ${off.toFixed(2)} units from its normal cut drawn between the masters, moved sideways`);
 		}
@@ -574,7 +594,8 @@ for (const g of glyphs) {
 	// and every other state the data draws the letter in (the weights between the masters, at each size)
 	for (const s of data.glyphs[g.ch].filter((t) => t.corner === 100 && t.ebar === 4)) {
 		if (!shaped(s, g.ops)) fail(`${g.ch} at S ${s.S}, opsz ${s.opsz} does not have the commands of the masters`);
-		const runs = trace(readDrawn(g, [s.advance, ...s.commands.flatMap((c) => c.slice(1))]));
+		const what = `${g.ch} at S ${s.S}, opsz ${s.opsz}`;
+		const runs = trace(readDrawn(g, [finite(s.advance, `advance of ${what}`), ...s.commands.flatMap((c) => c.slice(1)).map((v) => finite(v, `a number of ${what}`))]));
 		checkReach(g.ch, runs, `${g.ch} at S ${s.S}, opsz ${s.opsz}`);
 		// the ink stays inside its own advance, or it lands on a neighbour
 		const xs = runs.flat().map((p) => p[0]);

@@ -5,9 +5,10 @@
 	// apart so the gaps between them stay open (and opens the e's lower stroke with them). The
 	// drawing is the wordmark's box — the b's height — and the round e reaches a little under it
 	// (`wordmark.below`): the svg lets exactly that much show (`overflow: visible` with a clip that
-	// reaches `below` under the box) instead of making the place's box taller, so a place that
-	// sets the height sets the height of the box — and a letter that comes in from far below the
-	// box, as the headers' entrance does, stays out of sight until it is there. `size` is
+	// reaches `below` under the box, across the e's own advance only) instead of making the place's
+	// box taller, so a place that sets the height sets the height of the box — and a letter that
+	// comes in from below the box, as the headers' entrance does, stays out of sight until it is
+	// there (the e no further than its own reach). `size` is
 	// the height it is drawn for before it can look — on the prerendered page — and, when it names
 	// a standard size, its height unless the place says otherwise. `index` is its place among the drawings of one wordmark: the place
 	// picks one of them (`--wordmark-pick`) and the others close up to nothing.
@@ -56,11 +57,11 @@
 	/** A letter of wordmark.ts: its own weights where it has more than the masters, and its small-cut outlines where the cut redraws it. */
 	type Glyph = { ops: string; at: Rows; weights?: readonly number[]; small?: readonly Rows[] };
 
-	/** The letters at this weight, each with the place it starts at, and the width of the word. */
+	/** The letters at this weight, each with the place it starts at, its advance and whether it reaches under the box, and the width of the word. */
 	const drawn = $derived.by(() => {
 		// where the height falls in the small cut; nothing from its last row up (the normal cut)
 		const cut = height !== undefined && height < w.smallCut[w.smallCut.length - 1][0] ? cutAt(height) : undefined;
-		const letters: { d: string; x: number }[] = [];
+		const letters: { d: string; x: number; advance: number; under: boolean }[] = [];
 		let x = 0;
 		for (const index of w.word) {
 			const g: Glyph = w.glyphs[index];
@@ -79,14 +80,38 @@
 			const n = (k: number) => +(master(top - 1, k) + (master(top, k) - master(top - 1, k)) * t).toFixed(2);
 			let d = '';
 			let k = 1;
+			let under = false;
 			for (const op of g.ops) {
 				d += op;
-				for (let j = 0; j < takes[op]; j++) d += (j ? ' ' : '') + n(k++);
+				for (let j = 0; j < takes[op]; j++) {
+					const v = n(k++);
+					// the numbers come in x, y pairs; a y past the box's foot is a letter that reaches under it
+					if (j % 2 === 1 && v > w.height) under = true;
+					d += (j ? ' ' : '') + v;
+				}
 			}
-			letters.push({ d, x: +(x + gain * 0.5).toFixed(2) });
+			letters.push({ d, x: +(x + gain * 0.5).toFixed(2), advance: n(0), under });
 			x += n(0) + gain;
 		}
 		return { letters, width: +x.toFixed(2) };
+	});
+
+	/**
+	 * What of the drawing shows: the box, and under it only across the advance of a letter that
+	 * reaches there (the e), as far as `wordmark.below` and a pixel more — a clip is not smoothed
+	 * along its edge and would bite the e's soft last row. Everything else stops at the baseline.
+	 */
+	const clip = $derived.by(() => {
+		const foot = `calc(${(100 * (1 + w.below / w.height)).toFixed(4)}% + 1px)`;
+		const at = (v: number) => `${((100 * v) / drawn.width).toFixed(4)}%`;
+		const points = ['0 0', '100% 0', '100% 100%'];
+		for (const l of [...drawn.letters].reverse()) {
+			if (!l.under) continue;
+			const [left, right] = [at(l.x), at(l.x + l.advance)];
+			points.push(`${right} 100%`, `${right} ${foot}`, `${left} ${foot}`, `${left} 100%`);
+		}
+		points.push('0 100%');
+		return `polygon(${points.join(', ')})`;
 	});
 
 	/** The standard heights, where the place that sets this wordmark's height can read them. */
@@ -101,7 +126,7 @@
 	viewBox="0 0 {drawn.width} {w.height}"
 	style={heights}
 	style:--k={index}
-	style:--below={w.below / w.height}
+	style:clip-path={clip}
 	data-size={typeof size === 'string' ? size : undefined}
 	style:aspect-ratio="{drawn.width} / {w.height}"
 	role={label ? 'img' : undefined}
@@ -129,11 +154,9 @@
 		height: calc((1 - var(--off)) * var(--tall, 1em));
 		width: auto;
 		fill: currentColor;
-		/* the e reaches under the box (wordmark.below), outside the viewBox: that much shows (and a
-		   pixel more, since a clip is not smoothed along its edge and would bite the e's soft last
-		   row), and nothing else outside the box does */
+		/* the e reaches under the box (wordmark.below), outside the viewBox: the clip on the element
+		   (`clip`) lets that much show under the e alone, and nothing else outside the box */
 		overflow: visible;
-		clip-path: inset(0 0 calc(-100% * var(--below) - 1px) 0);
 	}
 	/* A standard size is its own height. :where() keeps these below any rule of the place, so a
 	   place's own `height` always wins. The lengths ride on the element (`heights`). */
