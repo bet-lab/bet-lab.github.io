@@ -2,9 +2,6 @@
 	// The landing: the one stage along the beam. It stands the same under every arrangement of the
 	// site; the head line and the foot around it come from the frame.
 	import Stage from '../../Stage.svelte';
-	import type { Pieces } from '../../media.js';
-
-	let { pieces = 'now' }: { pieces?: Pieces } = $props();
 
 	let stage = $state<ReturnType<typeof Stage>>();
 
@@ -28,5 +25,5 @@
 
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 <div id="top" data-glide onclick={follow}>
-	<Stage bind:this={stage} {pieces} />
+	<Stage bind:this={stage} />
 </div>

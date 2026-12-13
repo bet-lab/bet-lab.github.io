@@ -1,11 +1,13 @@
 <script lang="ts">
 	// The light draws the field's work on the floor in front of the glass, as it passes.
 	// White is what was measured, amber is what was computed. Drawn in plate pixels (2864 × 1618).
-	// The stage sets --t: 0 when the light enters the piece, 1/TAIL when it leaves it, and on to 1
-	// over a moment after that, so a new reading arrives after the light has gone by.
+	// The stage sets --t: 0 when the light reaches the left end of the drawing, 1/TAIL when it
+	// reaches the right end, and on to 1 over a moment after that, so a new reading arrives after the
+	// light has gone by.
 	import type { PlateId } from './world.js';
 
-	let { id, a, b, c }: { id: PlateId; a: number; b: number; c: number } = $props();
+	/** c: the centre of the plate in the world. */
+	let { id, c }: { id: PlateId; c: number } = $props();
 
 	const TAIL = 1.35;
 	const PW = 2864;
@@ -38,11 +40,14 @@
 	const range = (x0: number, x1: number, n: number) =>
 		Array.from({ length: n }, (_, i) => x0 + ((x1 - x0) * i) / (n - 1));
 
-	// Plate fractions where the light enters and leaves this piece.
-	const pa = $derived(a - c + 0.5);
-	const pb = $derived(b - c + 0.5);
-	/** The value of --t at which the light reaches plate pixel x. */
-	const u = (x: number) => (x / PW - pa) / (pb - pa) / TAIL;
+	/** A cheap repeatable scatter: the same points on every visit. */
+	const rand = (seed: number) => {
+		let v = seed;
+		return () => {
+			v = (v * 16807) % 2147483647;
+			return (v - 1) / 2147483646;
+		};
+	};
 
 	// ---- Probabilistic forecasting: measured points, then a forecast band that tightens as points arrive.
 	const F = { x0: 846, now: 1330, x1: 1960 };
@@ -99,6 +104,54 @@
 		[H.x1, hot(H.x1)]
 	];
 
+	// ---- Machine learning · AI: labelled samples where data exists, a boundary learned between
+	// them, then new samples where there was none, each falling on its side of the boundary.
+	const L = { x0: 900, data: 1440, x1: 1975 };
+	const edge = (x: number) => 1428 + 20 * Math.sin((x - 900) / 170) + 7 * Math.sin((x - 900) / 63 + 0.7);
+	const sample = (x0: number, x1: number, n: number, seed: number) => {
+		const r = rand(seed);
+		return Array.from({ length: n }, (_, i) => {
+			const x = x0 + ((x1 - x0) * (i + 0.15 + r() * 0.7)) / n;
+			const above = r() < 0.5;
+			const off = 12 + r() * 30;
+			return { x, y: edge(x) + (above ? -off : off), above };
+		});
+	};
+	const known = sample(L.x0 + 10, L.data, 22, 7);
+	const fresh = sample(L.data + 70, L.x1 - 10, 9, 23);
+	const edgeD = path(range(L.x0, L.x1, 24).map((x) => [x, edge(x)] as Pt));
+
+	// ---- Molecular chemistry: how much each candidate structure takes up as the pressure rises;
+	// the one that holds the most stays, and measurements land on it.
+	const C = { x0: 960, x1: 1960, base: 1512 };
+	const uptake = (amount: number, k: number) => (x: number) => {
+		const p = (x - C.x0) / (C.x1 - C.x0);
+		return C.base - (amount * p) / (k + p);
+	};
+	// Clear of the spheres and the small spectra they throw on the floor.
+	const best = uptake(124, 0.3);
+	const others = [uptake(84, 0.55), uptake(50, 0.04)];
+	const curve = (f: (x: number) => number) => path(range(C.x0, C.x1, 22).map((x) => [x, f(x)] as Pt));
+	const measured = [0.08, 0.2, 0.35, 0.52, 0.7, 0.9].map((s, i) => {
+		const x = C.x0 + (C.x1 - C.x0) * s;
+		return [x, best(x) + (i % 2 ? 4 : -3)] as Pt;
+	});
+
+	/** Where the drawing begins and ends on the plate, in plate pixels. */
+	const SPAN: Partial<Record<PlateId, [number, number]>> = {
+		forecast: [F.x0, F.x1],
+		mpc: [M.x0, M.x1],
+		heat: [H.x0, H.x1],
+		ml: [L.x0, L.x1],
+		mol: [C.x0, C.x1]
+	};
+	const span = $derived(SPAN[id] ?? [0, PW]);
+	/** The world positions the light crosses the drawing between. */
+	const wa = $derived(c - 0.5 + span[0] / PW);
+	const wb = $derived(c - 0.5 + span[1] / PW);
+	/** The value of --t at which the light reaches plate pixel x. */
+	const u = (x: number) => (x - span[0]) / (span[1] - span[0]) / TAIL;
+
 	// After the light has left the piece (--t from 1/TAIL to 1).
 	const LATE = 1 / TAIL;
 	const late = (s: number) => f3(LATE + (1 - LATE) * s);
@@ -107,8 +160,8 @@
 <svg
 	class="trace"
 	data-trace
-	data-a={a.toFixed(4)}
-	data-b={b.toFixed(4)}
+	data-a={wa.toFixed(4)}
+	data-b={wb.toFixed(4)}
 	data-tail={TAIL}
 	viewBox="0 0 2864 1618"
 	preserveAspectRatio="none"
@@ -145,6 +198,24 @@
 		<path class="calc draw cold" pathLength="1" d={coldD} style:--from={f3(u(H.x0))} style:--to={f3(u(H.x1))} />
 		{#each ends as [x, y], i (i)}
 			<circle class="dot seen" cx={x} cy={y} r="6.5" style:--at={f3(u(x))} />
+		{/each}
+	{:else if id === 'ml'}
+		<path class="calc draw" pathLength="1" d={edgeD} style:--from={f3(u(L.x0))} style:--to={f3(u(L.x1))} />
+		{#each known as s, i (i)}
+			<circle class="dot sample" class:above={s.above} cx={s.x} cy={s.y} r="7" style:--at={f3(u(s.x))} />
+		{/each}
+		{#each fresh as s, i (i)}
+			<circle class="dot sample" class:above={s.above} cx={s.x} cy={s.y} r="7" style:--at={late(0.1 + i * 0.085)} />
+		{/each}
+	{:else if id === 'mol'}
+		<g class="old" style:--out={late(0.08)}>
+			{#each others as f, i (i)}
+				<path class="calc draw thin" pathLength="1" d={curve(f)} style:--from={f3(u(C.x0))} style:--to={f3(u(C.x1))} />
+			{/each}
+		</g>
+		<path class="calc draw" pathLength="1" d={curve(best)} style:--from={f3(u(C.x0))} style:--to={f3(u(C.x1))} />
+		{#each measured as [x, y], i (i)}
+			<circle class="dot seen" cx={x} cy={y} r="6" style:--at={late(0.2 + i * 0.12)} />
 		{/each}
 	{/if}
 </svg>
@@ -188,6 +259,19 @@
 	}
 	.step {
 		fill: #f0a050;
+	}
+	/* Two kinds of sample: filled on one side of the boundary, open on the other. */
+	.sample {
+		fill: none;
+		stroke: #f6f1e8;
+		stroke-width: 2.6;
+	}
+	.sample.above {
+		fill: #f6f1e8;
+		stroke: none;
+	}
+	.thin {
+		stroke-width: 2.6;
 	}
 	.old {
 		opacity: calc(1 - clamp(0, (var(--t) - var(--out)) * 12, 0.74));

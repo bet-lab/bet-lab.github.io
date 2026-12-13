@@ -39,13 +39,14 @@ type PlateSpec = {
 
 const SPECS: PlateSpec[] = [
 	{ id: 'hero', gap: 0, a: 0.2, b: 0.8 },
-	// The five fields, from the scale of a molecule to that of a plant. Every piece of glass for the
-	// three later fields is set to stand between the same two edges as the one it replaced.
+	// The five fields, from the scale of a molecule to that of a plant. a and b are where the beam
+	// meets the first and leaves the last glass (the turbines' towers; the tank's valve); the turbines
+	// are framed by the reach of their blades.
 	{ id: 'mol', gap: 0.85, a: 0.329, b: 0.671 },
 	{ id: 'heat', gap: 0.75, a: 0.273, b: 0.725 },
-	{ id: 'forecast', gap: 0.75, a: 0.28, b: 0.71 },
+	{ id: 'forecast', gap: 0.75, a: 0.344, b: 0.656, wide: [0.28, 0.72] },
 	{ id: 'ml', gap: 0.75, a: 0.307, b: 0.693 },
-	{ id: 'mpc', gap: 0.75, a: 0.25, b: 0.72 },
+	{ id: 'mpc', gap: 0.75, a: 0.251, b: 0.748 },
 	{ id: 'path', gap: 0.87, a: 0.148, b: 0.852, pieces: true },
 	{ id: 'end', gap: 0.93, a: 0.21, b: 0.45, wide: [0.245, 0.725] }
 ];

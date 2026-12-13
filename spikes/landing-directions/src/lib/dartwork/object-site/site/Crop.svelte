@@ -6,12 +6,16 @@
 	/** A part of a plate, in fractions of its width (x) and height (y). */
 	export type Focus = { x0: number; x1: number; y0: number; y1: number };
 
+	/** How far up the wall a piece reaches, where it stands taller than the rest (the turbines' blades). */
+	const TOP: Partial<Record<PlateId, number>> = { forecast: 0.24 };
+	/** And how far across, where it reaches wider than the beam's way through it. */
+	const REACH: Partial<Record<PlateId, [number, number]>> = { forecast: [0.28, 0.72] };
+
 	/** The piece of glass on a plate, with a little of the floor and the wall around it. */
 	export const glass = (id: PlateId, room = 0.05): Focus => {
 		const p = plate(id);
-		const a = p.entry - p.c + 0.5;
-		const b = p.exit - p.c + 0.5;
-		return { x0: Math.max(0, a - room), x1: Math.min(1, b + room), y0: 0.36, y1: 0.98 };
+		const [a, b] = REACH[id] ?? [p.entry - p.c + 0.5, p.exit - p.c + 0.5];
+		return { x0: Math.max(0, a - room), x1: Math.min(1, b + room), y0: TOP[id] ?? 0.36, y1: 0.98 };
 	};
 
 	/** A wide band across the whole plate, around the beam. */

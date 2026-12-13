@@ -3,7 +3,7 @@
 	// the pieces of glass it passes are the page's scenes. Without script, or with reduced motion,
 	// the same plates stand one under another as a still page.
 	import { EMAIL, PICTURE_ALT, STEPS, TOOLS, fieldOf } from './content.js';
-	import { pictureOf, plateSrc, type Pieces } from './media.js';
+	import { pictureOf, plateSrc } from './media.js';
 	import { createLight, type Light } from './light.js';
 	import Trace from './Trace.svelte';
 	import { LENGTH, PLATES, frame, script, type Frame, type PlateId, type Script } from './world.js';
@@ -12,16 +12,14 @@
 	const ANCHOR: Partial<Record<PlateId, string>> = { mol: 'fields', path: 'path', end: 'contact' };
 	const SIZES = '(max-aspect-ratio: 9077/10000) 195vw, (min-aspect-ratio: 17701/10000) 100vw, 177vh';
 	/** Pieces on which the light also draws the field's work on the floor. */
-	const TRACED: PlateId[] = ['heat', 'forecast', 'mpc'];
-
-	let { pieces = 'now' }: { pieces?: Pieces } = $props();
+	const TRACED: PlateId[] = ['mol', 'heat', 'forecast', 'ml', 'mpc'];
 
 	const field = fieldOf;
 	/** A field's name breaks only at its separator, never inside a part ("Heat transfer"). */
 	const parts = (name: string) => name.split(' · ');
 	/** Pictures that stand taller than the glass push their caption up, clear of the glass. */
-	const TALL = new Set(['object-site/forecast-b']);
-	const alt = (id: PlateId) => PICTURE_ALT[pictureOf(id, pieces)] ?? '';
+	const TALL = new Set<PlateId>(['forecast']);
+	const alt = (id: PlateId) => PICTURE_ALT[pictureOf(id)] ?? '';
 	const span = (id: PlateId) => PLATES.find((p) => p.id === id)!;
 	/** World position at which a caption lights up: a little way into its piece of glass. */
 	const lightAt = (id: PlateId, x?: number) => {
@@ -86,7 +84,7 @@
 		};
 	}
 
-	function runLive(root: HTMLElement, box: HTMLElement, surface: HTMLCanvasElement, set: Pieces) {
+	function runLive(root: HTMLElement, box: HTMLElement, surface: HTMLCanvasElement) {
 		live = true;
 		let f: Frame = frame(box.clientWidth, box.clientHeight);
 		let sc: Script = script(f.hv);
@@ -120,7 +118,7 @@
 		let introShown = -1;
 
 		let dead = false;
-		let light: Light | null = createLight(surface, (id, kind, width) => plateSrc(id, kind, width, set), () => {
+		let light: Light | null = createLight(surface, plateSrc, () => {
 			dead = true;
 			lit = false;
 			gone = false;
@@ -332,7 +330,6 @@
 		const root = stage;
 		const box = pin;
 		const surface = canvas;
-		const set = pieces;
 		if (!root || !box || !surface) return;
 		const reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
 		// A stage too short to hold the words above the glass is laid out as the still page.
@@ -340,7 +337,7 @@
 		let teardown = () => {};
 		const setup = () => {
 			teardown();
-			teardown = reduce.matches || short.matches ? runStill(root) : runLive(root, box, surface, set);
+			teardown = reduce.matches || short.matches ? runStill(root) : runLive(root, box, surface);
 		};
 		setup();
 		reduce.addEventListener('change', setup);
@@ -398,7 +395,7 @@
 							{/if}
 							<div
 								class="cap field"
-								class:tall={TALL.has(pictureOf(p.id, pieces))}
+								class:tall={TALL.has(p.id)}
 								data-on={lightAt(p.id)}
 								style:--x="{(span(p.id).entry - p.c + 0.5) * 100}%"
 							>
@@ -442,8 +439,8 @@
 						{#if p.index === 0}
 							<img
 								class="unlit"
-								src={plateSrc(p.id, 'dark', 1912, pieces)}
-								srcset="{plateSrc(p.id, 'dark', 1280, pieces)} 1280w, {plateSrc(p.id, 'dark', 1912, pieces)} 1912w"
+								src={plateSrc(p.id, 'dark', 1912)}
+								srcset="{plateSrc(p.id, 'dark', 1280)} 1280w, {plateSrc(p.id, 'dark', 1912)} 1912w"
 								sizes={SIZES}
 								width="1912"
 								height="1080"
@@ -453,8 +450,8 @@
 						{/if}
 						<img
 							class="lit"
-							src={plateSrc(p.id, 'lit', 1912, pieces)}
-							srcset="{plateSrc(p.id, 'lit', 1912, pieces)} 1912w, {plateSrc(p.id, 'lit', 2864, pieces)} 2864w"
+							src={plateSrc(p.id, 'lit', 1912)}
+							srcset="{plateSrc(p.id, 'lit', 1912)} 1912w, {plateSrc(p.id, 'lit', 2864)} 2864w"
 							sizes={SIZES}
 							width="2864"
 							height="1618"
@@ -464,8 +461,8 @@
 							decoding="async"
 						/>
 					</div>
-					{#if pieces === 'c' && TRACED.includes(p.id)}
-						<Trace id={p.id} a={span(p.id).entry} b={span(p.id).exit} c={p.c} />
+					{#if TRACED.includes(p.id)}
+						<Trace id={p.id} c={p.c} />
 					{/if}
 				</section>
 			{/each}

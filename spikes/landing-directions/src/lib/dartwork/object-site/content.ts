@@ -78,14 +78,14 @@ export const PICTURE_ALT: Record<string, string> = {
 		'A glass rod lying on a dark studio floor: rough cast glass full of bubbles at one end, polished optical glass along its length, a machined titanium collar at the other end. A thin beam of white light enters the rough end, splits into a spectrum inside the glass, and leaves the collar as a single white beam.',
 	'object-v2/mol':
 		'A ball-and-stick molecular model built from glass spheres joined by thin metal rods. The beam of light passes through the spheres and leaves small spectra on the floor.',
-	'object-v2/energy':
-		'A long slab of glass with a metal pipe set through its middle. Fine streamlines inside the glass bend around the pipe, and the light turns from cool blue on one side to amber on the other.',
-	'object-v2/bayes':
-		'A block of clear glass on a dark studio floor. Inside it float three clouds of nested contour rings along the beam of light: the first wide and faint, the last narrow and bright.',
+	'object-site/heat':
+		'A shell-and-tube heat exchanger of clear glass on a dark studio floor, two nozzles on its shell and a bundle of thin tubes inside. Along the tubes the light runs cool blue at one end and warm amber at the other.',
+	'object-site/forecast':
+		'Three model wind turbines of clear glass standing in a row on a dark studio floor. The beam of light passes through their towers.',
 	'object-v2/ml':
 		'Five thin panes of glass standing in a row on a metal rail. Between each pair of panes the beam of light fans out into fine rays that cross and meet again at the next pane.',
-	'object-v2/sim':
-		'A tapering piece of glass cut into triangular facets, coarse at its wide end and finer and finer toward the point, where the beam of light leaves it.',
+	'object-site/mpc':
+		'A horizontal storage tank of clear glass resting on two glass saddles, a small valve at one end. Warm amber light lies along the lower part of the tank.',
 	'object-v2/path':
 		'Three pieces of glass in a row along the beam of light: a rough cast lump, a lump half cut into a polished block, and a finished prism held in a titanium mount that throws a spectrum onto the floor.',
 	'object-v2/end':
