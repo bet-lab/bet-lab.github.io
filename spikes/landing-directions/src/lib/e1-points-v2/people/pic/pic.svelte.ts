@@ -199,9 +199,9 @@ const ovalOf = (v: string, fl: number, ft: number, fw: number, fh: number) => {
  * the dots (`--pic-drawn-grid`: their pitch, the first row's middle from the frame's top, their radius — every column about
  * the frame's middle). The frame is the box with what is cut from it put back (the box's own insets: c cuts the empty band
  * under its last row of dots). The dots and the middle are taken grown (c's way in grows them from none), at the size
- * they have now otherwise (after a pointer leaves they shrink back). Nothing of it when the form gives no oval (c pointed
- * at: drawn whole); and no oval while the form still draws past it (`--pic-drawn-past` above 0: c's outer dots fading
- * after a pointer leaves, the oval already back), only the middle and the dots. */
+ * they have now otherwise (pointed at, they swell until they close up, and shrink back after). Nothing of it when the
+ * form gives no oval; and no oval while the form draws past it (`--pic-drawn-past` above 0: c's outer dots, pointed at
+ * and fading after), only the middle and the dots. */
 const withinOf = (bs: CSSStyleDeclaration, w: number, h: number): Within => {
 	const [it, ir, ib, il] = [bs.top, bs.right, bs.bottom, bs.left].map(numberIn);
 	const fl = -w / 2 - il;
@@ -215,52 +215,58 @@ const withinOf = (bs: CSSStyleDeclaration, w: number, h: number): Within => {
 	const past = numberIn(bs.getPropertyValue('--pic-drawn-past')) > 0;
 	return { o: past ? undefined : o, fill: grid && ovalOf(bs.getPropertyValue('--pic-drawn-fill'), fl, ft, fw, fh), grid };
 };
-const clamp = (v: number, lo: number, hi: number) => Math.min(Math.max(v, lo), hi);
-/** Does a piece of the box (in its own measure) meet a dot of the grid inside the oval (any dot, when there is no
- * oval). For each dot that reaches into the piece, the oval's measure (below 1 inside) is least over the dot's part of
- * the piece either at the point of the piece nearest the oval's middle, if that lies in the dot, or else on the dot's
- * rim within the piece: there it is sought round the rim by degrees and where the rim crosses the piece's edges. */
-const gridMeets = (d: Drawn, l: number, r: number, t: number, b: number) => {
-	const o = d.o;
-	const [pitch, top, rad, mid] = d.grid!;
-	const measure = (q: number[], x: number, y: number) => ((x - q[0]) / q[2]) ** 2 + ((y - q[1]) / q[3]) ** 2;
-	const inPiece = (x: number, y: number) => x >= l && x <= r && y >= t && y <= b;
-	const rim = rad * 0.9999;
-	for (let k = Math.ceil((l - rad - mid) / pitch); mid + k * pitch < r + rad; k++)
-		for (let j = Math.ceil((t - rad - top) / pitch); top + j * pitch < b + rad; j++) {
-			const x = mid + k * pitch;
-			const y = top + j * pitch;
-			if ((clamp(x, l, r) - x) ** 2 + (clamp(y, t, b) - y) ** 2 >= rad * rad) continue;
-			if (!o) return true;
-			const px = clamp(o[0], Math.max(l, x - rad), Math.min(r, x + rad));
-			const py = clamp(o[1], Math.max(t, y - rad), Math.min(b, y + rad));
-			if ((px - x) ** 2 + (py - y) ** 2 < rad * rad) {
-				if (measure(o, px, py) < 1) return true;
-				continue;
-			}
-			for (let i = 0; i < 360; i++) {
-				const a = (i * Math.PI) / 180;
-				const qx = x + Math.cos(a) * rim;
-				const qy = y + Math.sin(a) * rim;
-				if (inPiece(qx, qy) && measure(o, qx, qy) < 1) return true;
-			}
-			// where the rim crosses each edge of the piece
-			for (const [across, at] of [
-				[true, l],
-				[true, r],
-				[false, t],
-				[false, b]
-			] as const) {
-				const off = across ? at - x : at - y;
-				if (Math.abs(off) >= rim) continue;
-				const half = Math.sqrt(rim * rim - off * off);
-				for (const s of [-half, half]) {
-					const qx = across ? at : x + s;
-					const qy = across ? y + s : at;
-					if (inPiece(qx, qy) && measure(o, qx, qy) < 1) return true;
-				}
-			}
+/** Do a rectangle and some ovals ([middle across, middle down, radius across, radius down]) share some area. For each x
+ * they all reach, the rectangle and the ovals leave an interval of y; its length (foot less top) is concave in x — the
+ * least of the ovals' upper halves less the most of their lower ones — so its greatest is found by a golden section. */
+const together = (ovals: number[][], l: number, r: number, t: number, b: number) => {
+	let lo = l;
+	let hi = r;
+	for (const e of ovals) {
+		lo = Math.max(lo, e[0] - e[2]);
+		hi = Math.min(hi, e[0] + e[2]);
+	}
+	if (hi <= lo || b <= t) return false;
+	const room = (x: number) => {
+		let top = t;
+		let foot = b;
+		for (const e of ovals) {
+			const u = (x - e[0]) / e[2];
+			const half = e[3] * Math.sqrt(Math.max(0, 1 - u * u));
+			top = Math.max(top, e[1] - half);
+			foot = Math.min(foot, e[1] + half);
 		}
+		return foot - top;
+	};
+	const k = (Math.sqrt(5) - 1) / 2;
+	let p = hi - k * (hi - lo);
+	let q = lo + k * (hi - lo);
+	let fp = room(p);
+	let fq = room(q);
+	for (let i = 0; i < 64; i++) {
+		if (fp > 1e-9 || fq > 1e-9) return true;
+		if (fp < fq) {
+			lo = p;
+			p = q;
+			fp = fq;
+			q = lo + k * (hi - lo);
+			fq = room(q);
+		} else {
+			hi = q;
+			q = p;
+			fq = fp;
+			p = hi - k * (hi - lo);
+			fp = room(p);
+		}
+	}
+	return room((lo + hi) / 2) > 1e-9;
+};
+/** Does a part of the frame (a rectangle in the box's own measure, with the ovals that bound it there: a corner's curve,
+ * the oval past which the form draws nothing) share some area with a dot of the grid. */
+const gridMeets = (d: Drawn, bound: number[][], l: number, r: number, t: number, b: number) => {
+	const [pitch, top, rad, mid] = d.grid!;
+	for (let k = Math.ceil((l - rad - mid) / pitch); mid + k * pitch < r + rad; k++)
+		for (let j = Math.ceil((t - rad - top) / pitch); top + j * pitch < b + rad; j++)
+			if (together([...bound, [mid + k * pitch, top + j * pitch, rad, rad]], l, r, t, b)) return true;
 	return false;
 };
 /** does the oval reach into a rectangle (in the box's own measure): the point of it nearest the oval's middle says */
@@ -369,9 +375,6 @@ const meetsUpright = (d: Drawn, l: number, r: number, t: number, b: number) => {
 	t = Math.max(t, -H);
 	b = Math.min(b, H);
 	if (r <= l || b <= t) return false;
-	if (d.o && !reaches(d.o, l, r, t, b)) return false;
-	// between the whole middle and the oval, only the dots are drawn: a piece there that meets none of them is not
-	if (d.grid && !(d.fill && reaches(d.fill, l, r, t, b)) && !gridMeets(d, l, r, t, b)) return false;
 	const [tlx, tly, trx, try_, brx, bry, blx, bly] = d.r;
 	// each corner: the square its curve is cut from (left, right, top, foot), the middle of the curve, its radii
 	const corners = [
@@ -385,6 +388,25 @@ const meetsUpright = (d: Drawn, l: number, r: number, t: number, b: number) => {
 		[lo, hi, ...at.filter((v) => v > lo && v < hi)].sort((p, q) => p - q);
 	const xs = cut(l, r, corners.flatMap((k) => [k[0], k[1]]));
 	const ys = cut(t, b, corners.flatMap((k) => [k[2], k[3]]));
+	// a form that draws within an oval, or only dots and a whole middle: each part of the piece (in or out of a corner's
+	// square) is drawn where its own bounds (the corner's curve, the oval) and what is drawn there (the middle, or a dot)
+	// share some area — all at once, not each somewhere else in the piece
+	if (d.o || d.grid) {
+		for (let i = 0; i + 1 < xs.length; i++)
+			for (let j = 0; j + 1 < ys.length; j++) {
+				const [pl, pr, pt, pb] = [xs[i], xs[i + 1], ys[j], ys[j + 1]];
+				if (pr <= pl || pb <= pt) continue;
+				const x = (pl + pr) / 2;
+				const y = (pt + pb) / 2;
+				const bound = corners.filter((k) => x > k[0] && x < k[1] && y > k[2] && y < k[3]).map((k) => k.slice(4));
+				if (d.o) bound.push(d.o);
+				if (!together(bound, pl, pr, pt, pb)) continue;
+				// between the whole middle and the oval, only the dots are drawn: their gaps are not
+				if (!d.grid || (d.fill && together([...bound, d.fill], pl, pr, pt, pb)) || gridMeets(d, bound, pl, pr, pt, pb))
+					return true;
+			}
+		return false;
+	}
 	for (let i = 0; i + 1 < xs.length; i++)
 		for (let j = 0; j + 1 < ys.length; j++) {
 			if (xs[i + 1] <= xs[i] || ys[j + 1] <= ys[j]) continue;

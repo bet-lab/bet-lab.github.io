@@ -92,9 +92,8 @@
 		mask-repeat: no-repeat, repeat, no-repeat;
 		mask-composite: add, intersect, add;
 		/* past the oval where the edge has faded out (118% of the gradient's ellipse) nothing is drawn: the corners are
-		   empty, which the test under Contact's panel reads (pic.svelte.ts); pointed at, the frame is drawn whole, and
-		   while the edge fades again after, the dots are drawn past the oval (it comes back at once, they only as the
-		   edge ends) */
+		   empty, which the test under Contact's panel reads (pic.svelte.ts); while the edge is drawn at all (pointed at,
+		   and as it fades after), the dots are drawn past the oval too */
 		--pic-drawn-oval: 50% 44% 59% 59%;
 		--pic-drawn-past: var(--pic-edge);
 		/* and between the whole middle (where the first layer fades out, at (--pic-core + 22%) / 2 of the box) and the
@@ -107,16 +106,6 @@
 	:root[data-pics='c'][data-pics-registered] [data-frame] {
 		--pic-drawn-reach: calc((var(--pic-core) + 22%) / 2);
 		--pic-drawn-fill: 50% 44% var(--pic-drawn-reach) var(--pic-drawn-reach);
-	}
-	@media (hover: hover) {
-		:root[data-pics='c'] [data-member]:hover [data-frame],
-		:root[data-pics='c'] a:hover > [data-frame] {
-			--pic-drawn-oval: none;
-		}
-	}
-	:root[data-pics='c'] [data-member]:has(a:focus-visible) [data-frame],
-	:root[data-pics='c'] a:focus-visible > [data-frame] {
-		--pic-drawn-oval: none;
 	}
 }
 /* The rows run from the top; under the last one a band of up to the gap between rows is left empty, which the box the
