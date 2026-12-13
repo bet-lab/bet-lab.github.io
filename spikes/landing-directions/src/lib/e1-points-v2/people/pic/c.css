@@ -23,6 +23,13 @@
 	inherits: true;
 	initial-value: 0;
 }
+/* how far out the middle is drawn whole, as a share of the frame (for the test under Contact's panel): worked out from
+   --pic-core as it eases */
+@property --pic-drawn-reach {
+	syntax: '<percentage>';
+	inherits: true;
+	initial-value: 0%;
+}
 /* how far the way in has grown the dots and filled the middle (0 to 1): the way in moves these alone, so that what a
    point at the member changes (the dots, the middle, the edge) still eases while it comes in */
 @property --pic-g {
@@ -86,13 +93,20 @@
 		mask-composite: add, intersect, add;
 		/* past the oval where the edge has faded out (118% of the gradient's ellipse) nothing is drawn: the corners are
 		   empty, which the test under Contact's panel reads (pic.svelte.ts); pointed at, the frame is drawn whole, and
-		   so it is while the edge fades again after (the oval comes back at once, the dots past it only as it ends) */
+		   while the edge fades again after, the dots are drawn past the oval (it comes back at once, they only as the
+		   edge ends) */
 		--pic-drawn-oval: 50% 44% 59% 59%;
 		--pic-drawn-past: var(--pic-edge);
 		/* and between the whole middle (where the first layer fades out, at (--pic-core + 22%) / 2 of the box) and the
 		   oval, only the dots: the test sees the gaps between them as empty */
 		--pic-drawn-fill: 50% 44% 40% 40%;
 		--pic-drawn-grid: var(--pitch) var(--row) var(--pic-dot);
+	}
+	/* where the engine eases the middle, its reach eases with it (as the pointer leaves, the middle shrinks back from
+	   the whole frame); else it stands at rest, as given for each place */
+	:root[data-pics='c'][data-pics-registered] [data-frame] {
+		--pic-drawn-reach: calc((var(--pic-core) + 22%) / 2);
+		--pic-drawn-fill: 50% 44% var(--pic-drawn-reach) var(--pic-drawn-reach);
 	}
 	@media (hover: hover) {
 		:root[data-pics='c'] [data-member]:hover [data-frame],
