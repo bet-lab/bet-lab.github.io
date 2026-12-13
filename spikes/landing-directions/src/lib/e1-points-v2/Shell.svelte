@@ -35,8 +35,8 @@
 		const parts = page.url.search.slice(1).split('&');
 		if (!parts.some((part) => key(part) === 'prob')) search = page.url.search;
 		else {
-			const s = parts.filter((part) => key(part) !== 'prob').join('&');
-			search = s ? `?${s}` : '';
+			const kept = parts.filter((part) => key(part) !== 'prob');
+			search = kept.length ? `?${kept.join('&')}` : '';
 		}
 	});
 	// The document follows the reader from one language to the other, and is handed back as it was
