@@ -32,6 +32,9 @@
 			poster.style.top = box ? `${box.y.toFixed(1)}px` : '';
 			poster.style.width = box ? `${box.w.toFixed(1)}px` : '';
 			poster.style.height = box ? `${box.h.toFixed(1)}px` : '';
+			// drawn whole, it is wider than the head and has the still's own shape
+			poster.style.maxWidth = box ? 'none' : '';
+			poster.style.objectPosition = box ? '50% 50%' : '';
 		};
 		const begin = () => {
 			stop?.();

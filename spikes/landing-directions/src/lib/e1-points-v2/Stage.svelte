@@ -401,9 +401,9 @@
 			const q = qa < 0.0005 ? 0 : qa > 0.9995 ? 1 : qa;
 			const eq = q * q * (3 - 2 * q);
 
-			const openA = 1 - smooth(0.1, 0.32, p);
+			const openA = 1 - smooth(0.1, 0.32, p), climb = -p * 70;
 			show(open, openA);
-			open.style.transform = `translate3d(0, ${(-p * 70).toFixed(1)}px, 0)`;
+			open.style.transform = `translate3d(0, ${climb.toFixed(1)}px, 0)`;
 			// the photograph gives way to the first place's dots; while they have not come, to its still
 			show(photo, zero ? 1 - smooth(0.012, 0.11, p) : 1 - smooth(OPEN - MOVE, OPEN, p));
 
@@ -416,7 +416,8 @@
 				// the first place's words may wait for its chart to clear them (clearOf)
 				const w0 = i === 0 ? from0 : WORDS[0], w1 = Math.max(WORDS[1], w0 + 0.1);
 				const wa = smooth(w0, w1, u) * (i === N - 1 ? 1 - smooth(0, 0.35, cover) : 1 - smooth(0.9, 1.02, u));
-				show(words[i], wa * clear(wordRects[i]?.y ?? full.h), RISE);
+				const shown = wa * clear(wordRects[i]?.y ?? full.h);
+				show(words[i], shown, RISE);
 				if (into <= 0 || out >= 1) continue;
 				const pose = viewOf(def, u);
 				pose.cam[0] += PAN * (smooth(0, 1, out) - (1 - smooth(0, 1, into)));
@@ -433,7 +434,8 @@
 					alpha: (i === 0 ? 1 : smooth(0.22, 0.8, into)) * (1 - smooth(0.2, 0.78, out)),
 					work: smooth(0.08, 0.3, u),
 					floor: moving || fresh[ids[i]] ? clamp01(u) * def.fill : 0,
-					text: i === 0 && openA > 0.01 ? openRect : wa > 0.01 ? wordRects[i] : null,
+					// the boxes are measured where the texts rest: the ground under them moves with them
+					text: i === 0 && openA > 0.01 ? { ...openRect, y: openRect.y + climb } : wa > 0.01 && wordRects[i] ? { ...wordRects[i], y: wordRects[i].y + (1 - shown) * RISE } : null,
 					textA: i === 0 && openA > 0.01 ? openA * 0.8 : wa,
 					nav: headH + gone
 				};
