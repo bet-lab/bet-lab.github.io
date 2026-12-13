@@ -181,8 +181,11 @@ const shapeAt = (cx: number, cy: number, w: number, h: number, r: number[], deg:
 };
 
 /** The oval a form draws within (`--pic-drawn-oval`: its middle across and down, its radii across and down, as percentages
- * of the box's width and height), in the box's own measure from its middle; none when the form says none. */
-const ovalOf = (v: string, w: number, h: number) => {
+ * of the box's width and height), in the box's own measure from its middle; none when the form says none, or while it
+ * still draws past it (`--pic-drawn-past` above 0: c's outer dots fading after a pointer leaves, the oval already back). */
+const ovalOf = (bs: CSSStyleDeclaration, w: number, h: number) => {
+	if (numberIn(bs.getPropertyValue('--pic-drawn-past')) > 0) return undefined;
+	const v = bs.getPropertyValue('--pic-drawn-oval');
 	const n = v.trim().split(/\s+/).map((q) => (q.endsWith('%') ? parseFloat(q) / 100 : NaN));
 	if (n.length !== 4 || !n.every((q) => Number.isFinite(q)) || n[2] <= 0 || n[3] <= 0) return undefined;
 	return [(n[0] - 0.5) * w, (n[1] - 0.5) * h, n[2] * w, n[3] * h];
@@ -273,7 +276,7 @@ const drawnOf = (el: HTMLElement, box: Element, at: DOMRectReadOnly): [Drawn, Dr
 	const cx = at.left + at.width / 2;
 	const cy = at.top + at.height / 2;
 	const corners = r.map((v) => v * f);
-	const oval = ovalOf(bs.getPropertyValue('--pic-drawn-oval'), w, h);
+	const oval = ovalOf(bs, w, h);
 	const now = shapeAt(cx, cy, w, h, corners, deg, s, oval);
 	// (a form that draws dots does not turn or size its frame or box: the ring turns inside)
 	now.dots = deg === 0 && s === 1 ? dotsOf(el, bs, at) : undefined;

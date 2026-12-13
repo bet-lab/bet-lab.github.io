@@ -36,15 +36,17 @@ const name = (list: HTMLElement, prefix: string, slug: string | null) => {
 };
 
 /**
- * Called once by a profile with its picture. Leaving the profile while its picture is still waiting to come in, or
- * coming in, the picture gives up its name for that change of page, so that a frame not yet drawn is not carried into
- * the card of the list (the list comes as it does by any other way). Called after the site's frame, which starts the
- * transition in its own onNavigate: the old page is taken only at the next frame, without the name.
+ * Called once by a profile with its picture and the name it carries. Leaving the profile, the picture has its name only
+ * if it is drawn: while it is still waiting to come in, or coming in, it goes without for that change of page, so that
+ * a frame not yet drawn is not carried into the card of the list (the list comes as it does by any other way). Each
+ * leaving says it afresh, as the picture may stay (the same profile in the other language) and be drawn by the next.
+ * Called after the site's frame, which starts the transition in its own onNavigate: the old page is taken only at the
+ * next frame, as this leaves it.
  */
-export const profileWay = (pic: () => HTMLElement | undefined) => {
+export const profileWay = (pic: () => HTMLElement | undefined, own: () => string) => {
 	onNavigate(() => {
 		const el = pic();
-		if (el && !standing(el)) el.style.viewTransitionName = '';
+		if (el) el.style.viewTransitionName = standing(el) ? own() : '';
 	});
 };
 

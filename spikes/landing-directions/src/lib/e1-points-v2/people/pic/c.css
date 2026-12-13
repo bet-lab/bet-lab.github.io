@@ -84,8 +84,10 @@
 		mask-repeat: no-repeat, no-repeat, repeat;
 		mask-composite: add, intersect, add;
 		/* past the oval where the edge has faded out (118% of the gradient's ellipse) nothing is drawn: the corners are
-		   empty, which the test under Contact's panel reads (pic.svelte.ts); pointed at, the frame is drawn whole */
+		   empty, which the test under Contact's panel reads (pic.svelte.ts); pointed at, the frame is drawn whole, and
+		   so it is while the edge fades again after (the oval comes back at once, the dots past it only as it ends) */
 		--pic-drawn-oval: 50% 44% 59% 59%;
+		--pic-drawn-past: var(--pic-edge);
 	}
 	@media (hover: hover) {
 		:root[data-pics='c'] [data-member]:hover [data-frame],

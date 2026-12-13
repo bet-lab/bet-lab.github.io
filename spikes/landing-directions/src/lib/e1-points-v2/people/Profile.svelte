@@ -49,7 +49,10 @@
 	usePics();
 	/** the picture at the head */
 	let head = $state<HTMLElement>();
-	profileWay(() => head);
+	profileWay(
+		() => head,
+		() => picName(prefix, p.slug)
+	);
 </script>
 
 <svelte:head>
