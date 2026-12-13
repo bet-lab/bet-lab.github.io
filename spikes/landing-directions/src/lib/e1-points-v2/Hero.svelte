@@ -58,7 +58,8 @@
 				return;
 			}
 			const ctl = new AbortController();
-			// since: s the dots have been drawn; shown: when (on that clock) the canvas began to fade in over the still
+			// since: s the dots have been drawn; shown: when (the page's clock, ms) the canvas began to fade in over the
+			// still — its CSS fade runs on that clock too
 			let ready = false, since = 0, shown = -1;
 			eng.load(topic.id, ctl.signal).then(
 				() => {
@@ -98,10 +99,11 @@
 					const { photo, gap, back, nudge, drop, far } = clearing(def, plate, kind, { x: 0, y: 0, w, h }, at, chart, linesOf(words, o), headH, [Infinity, Infinity]);
 					settled = { back, nudge, drop };
 					// where the view draws back further (`far`), the still — the head's view in a frame of 1440 × 792,
-					// as it was taken — is drawn whole where the dots put the plate, so that the two stay together as
-					// one gives way to the other (the head clips what falls outside). Anywhere else its CSS crop stands:
-					// it covers the head, which the plate it holds would not where the dots draw back for a narrow head
-					if (far && !bare) {
+					// as it was taken — is drawn whole where the dots put the plate once they are ready to come, so that
+					// the two stay together as one gives way to the other (the head clips what falls outside). Until then,
+					// and anywhere else, its CSS crop stands: it covers the head, which the plate it holds would not
+					// where the dots draw back
+					if (far && ready && !bare) {
 						const q = photo({ ...at, ...settled }), c = frameOf(def, plate, kind, { x: 0, y: 0, w: 1440, h: 792 }, at).photo, k = q.w / c.w;
 						place({ x: q.x - c.x * k, y: q.y - c.y * k, w: 1440 * k, h: 792 * k });
 					} else place();
@@ -197,7 +199,7 @@
 				// the pointer's pull comes in (over 0.6 s) only once the dots have come over the still — the canvas
 				// fades in over 0.7 s from when it is shown — so that the two stand together while one gives way to
 				// the other
-				const pull = shown < 0 ? 0 : Math.min(1, Math.max(0, (since - shown - 0.7) / 0.6));
+				const pull = shown < 0 ? 0 : Math.min(1, Math.max(0, (now - shown - 700) / 600));
 				const sx = pull * Math.min(sway[1], Math.max(sway[0], cx)), sy = pull * Math.min(sway[2], Math.max(-sway[2], cy));
 				const pose: Pose = { ...at, ...settled, cam: [at.cam[0] + sx * MOVE[0], at.cam[1] - sy * MOVE[1], at.cam[2]] };
 				eng.render(
@@ -220,7 +222,7 @@
 					dt
 				);
 				if (since > 0.05 && shown < 0) {
-					shown = since;
+					shown = now;
 					hero.classList.add('live');
 				}
 			};
