@@ -93,15 +93,6 @@
 			--gap: 14px;
 		}
 	}
-	/* an engine without container units (Safari before 16) takes the column from the window: the list
-	   is as wide as the window less the page's margins, and less room for a scroll bar that takes some
-	   of the window, so that a row never runs over. So a card's width is never what its picture or its
-	   words make it, however the picture is framed. */
-	@supports not (width: 1cqi) {
-		.groups {
-			--card: calc((100vw - 16px - 2 * var(--pad) - (var(--cols) - 1) * var(--gap)) / var(--cols) - 0.5px);
-		}
-	}
 	.group {
 		flex: 0 1 auto;
 		min-width: 0;

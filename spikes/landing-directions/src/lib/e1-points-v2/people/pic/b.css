@@ -73,6 +73,20 @@
 		opacity 0.6s var(--ease);
 }
 
+/* An engine without container units (Safari before 16) sizes a card of the list by what it holds: there the picture
+   stays in the flow, as in the frame as it is, so that it counts towards the card's width the same; it stands where it
+   stands otherwise (its top 55% of the frame's height, less half its width, down: 1.25 × 55% − 41% of the width). */
+@supports not (width: 1cqi) {
+	:root[data-pics='b'] [data-frame='card'] img {
+		position: relative;
+		display: block;
+		left: auto;
+		top: auto;
+		translate: none;
+		margin: calc(var(--cy) * 1.25 - var(--d) / 2) auto 0;
+	}
+}
+
 @media (hover: hover) {
 	:root[data-pics='b'] [data-member]:hover [data-frame],
 	:root[data-pics='b'] a:hover > [data-frame] {
