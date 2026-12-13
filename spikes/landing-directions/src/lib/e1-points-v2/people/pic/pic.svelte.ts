@@ -45,6 +45,8 @@ export const usePics = () => {
 // low) gives the drawn part as fractions of the frame's height, the same in all four places: `--pic-drawn-top`,
 // `--pic-drawn-foot`.
 let watcher: IntersectionObserver | undefined;
+/** the form the watcher was made for (another form on the same page, and it is made again) */
+let made: string | null = null;
 /** the head line's height the watcher was made for */
 let under = 0;
 /** the band of the frame the form draws in, as fractions of its height cut from the top and from the foot */
@@ -109,9 +111,11 @@ const make = (el: Element) => {
 	drawn = { top: fraction(s, '--pic-drawn-top'), foot: fraction(s, '--pic-drawn-foot') };
 	// past an edge by a hair: far under the least step of a layout (1/64 px) over the tallest frame. The first bit of a
 	// frame past the edge it was touching, and with a drawn band, the first bit of the band (coming in at the foot of the
-	// window the frame's top shows first; at the head line, its foot)
+	// window the frame's top shows first; at the head line, its foot) — and every fiftieth of the frame besides, for a
+	// window too low to hold the band whole
 	const hair = 1e-6;
-	const threshold = [...new Set([0, hair, drawn.top + hair, drawn.foot + hair])].sort((a, b) => a - b);
+	const steps = drawn.top || drawn.foot ? Array.from({ length: 51 }, (_, i) => i / 50) : [];
+	const threshold = [...new Set([0, hair, drawn.top + hair, drawn.foot + hair, ...steps])].sort((a, b) => a - b);
 	return new IntersectionObserver(report, { rootMargin: `${-under}px 0px 0px`, threshold });
 };
 
@@ -134,6 +138,7 @@ const start = () => {
 	starting = false;
 	const one = watching.values().next().value;
 	if (watcher || !one) return;
+	made = shown;
 	watcher = make(one);
 	window.addEventListener('resize', refit);
 	for (const el of watching) watcher.observe(el);
@@ -143,6 +148,12 @@ const start = () => {
 export const frame = (el: HTMLElement) => {
 	if (!shown) return;
 	watching.add(el);
+	if (watcher && made !== shown) {
+		// another form on the same page: its style comes on with the page's effect, so the watcher is made again after it
+		watcher.disconnect();
+		watcher = undefined;
+		window.removeEventListener('resize', refit);
+	}
 	if (watcher) watcher.observe(el);
 	else if (!starting) {
 		starting = true;
