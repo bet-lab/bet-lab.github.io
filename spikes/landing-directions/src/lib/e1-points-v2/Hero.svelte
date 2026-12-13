@@ -127,9 +127,12 @@
 						}
 						// right (the pointer to the left) as far as the far end's dots stay inside the window (the dots
 						// that run along the futures are about twice the past's, whose reach is REACH); left as far as
-						// the words, with the chart up or down that much, still leave it the same
+						// the words, with the chart up or down that much, still leave it the same, and the past's first
+						// dot, where it is in the window, stays in (where it starts off the left edge already, a narrow
+						// head's form, it is not held for that)
 						const right = w - 2 * REACH - (q.x + (at.keep?.[1] ?? 1) * q.w);
-						const left = gap(pose, 0, 0, v) - want;
+						const start = q.x + (at.keep?.[0] ?? 0) * q.w;
+						const left = Math.min(gap(pose, 0, 0, v) - want, start >= 0 ? start - 2 * REACH : Infinity);
 						sway = [-Math.min(0.5, Math.max(0, right) / kx), Math.min(0.5, Math.max(0, left) / kx), Math.min(0.5, v / ky)];
 					}
 				}
