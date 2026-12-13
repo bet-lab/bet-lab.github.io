@@ -1,0 +1,25 @@
+/* What every form of the frame shares (pic.svelte.ts). `--k` (0–4) is where a frame stands in a run of five, so that
+   frames side by side do not move together; `--fill` is the face of a frame without a picture, one step lighter than
+   the night, as the frame has always had. The four places: data-frame = card · head · with · next. */
+:root[data-pics] [data-frame] {
+	--k: 0;
+	--fill: linear-gradient(180deg, rgb(235 230 220 / 0.05), rgb(235 230 220 / 0) 72%), #0e1722;
+	--rim: rgb(235 230 220 / 0.1);
+	--lit: rgb(224 176 116 / 0.6);
+}
+:root[data-pics] :nth-child(5n + 2) > [data-frame],
+:root[data-pics] :nth-child(5n + 2) > a > [data-frame] {
+	--k: 1;
+}
+:root[data-pics] :nth-child(5n + 3) > [data-frame],
+:root[data-pics] :nth-child(5n + 3) > a > [data-frame] {
+	--k: 2;
+}
+:root[data-pics] :nth-child(5n + 4) > [data-frame],
+:root[data-pics] :nth-child(5n + 4) > a > [data-frame] {
+	--k: 3;
+}
+:root[data-pics] :nth-child(5n + 5) > [data-frame],
+:root[data-pics] :nth-child(5n + 5) > a > [data-frame] {
+	--k: 4;
+}

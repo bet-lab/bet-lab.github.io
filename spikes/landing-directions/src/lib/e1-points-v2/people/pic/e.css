@@ -1,0 +1,135 @@
+/* e · a print, a little askew. The picture is printed on a card of dusk blue with a wider margin at the foot, and each
+   card lies at its own small angle (under two degrees, from where it stands in its row), as prints laid on a table;
+   the margin frames any picture, whatever its ground. Pointing at a member (or reaching the card with the keyboard):
+   the print straightens and lifts. Coming into the window: it drops in at a wider angle and settles. */
+:root[data-pics='e'] [data-frame] {
+	--tilt: -1.6deg;
+	/* the margins, in parts of the card's width (cqw: the card is its own container) or, on the small ones, in px; the
+	   picture is laid in them out of the flow, so the card's height is its ratio alone in every engine */
+	--mt: 6cqw;
+	--ms: 6cqw;
+	--mb: 15cqw;
+	position: relative;
+	container-type: inline-size;
+	overflow: visible;
+	border-radius: 3px;
+	background: linear-gradient(180deg, #243142, #1c2734);
+	box-shadow:
+		inset 0 1px 0 rgb(235 230 220 / 0.08),
+		0 14px 26px -14px rgb(0 0 0 / 0.75);
+	rotate: var(--tilt);
+	transition:
+		rotate 0.5s cubic-bezier(0.3, 1.5, 0.55, 1),
+		translate 0.5s var(--ease),
+		box-shadow 0.5s var(--ease);
+}
+:root[data-pics='e'] :nth-child(5n + 2) > [data-frame],
+:root[data-pics='e'] :nth-child(5n + 2) > a > [data-frame] {
+	--tilt: 1.1deg;
+}
+:root[data-pics='e'] :nth-child(5n + 3) > [data-frame],
+:root[data-pics='e'] :nth-child(5n + 3) > a > [data-frame] {
+	--tilt: -0.7deg;
+}
+:root[data-pics='e'] :nth-child(5n + 4) > [data-frame],
+:root[data-pics='e'] :nth-child(5n + 4) > a > [data-frame] {
+	--tilt: 1.5deg;
+}
+:root[data-pics='e'] :nth-child(5n + 5) > [data-frame],
+:root[data-pics='e'] :nth-child(5n + 5) > a > [data-frame] {
+	--tilt: -1.2deg;
+}
+:root[data-pics='e'] [data-frame='head'] {
+	--tilt: -1.3deg;
+	--mt: 5cqw;
+	--ms: 5cqw;
+	--mb: 13cqw;
+}
+:root[data-pics='e'] [data-frame='next'] {
+	--tilt: calc(-2deg + var(--k) * 3.6deg);
+	--mt: 4px;
+	--ms: 4px;
+	--mb: 10px;
+	border-radius: 2px;
+	box-shadow:
+		inset 0 1px 0 rgb(235 230 220 / 0.08),
+		0 6px 12px -6px rgb(0 0 0 / 0.75);
+}
+:root[data-pics='e'] [data-frame='with'] {
+	--tilt: -3deg;
+	--mt: 2px;
+	--ms: 2px;
+	--mb: 5px;
+	border-radius: 1.5px;
+	box-shadow:
+		inset 0 1px 0 rgb(235 230 220 / 0.08),
+		0 4px 8px -4px rgb(0 0 0 / 0.75);
+}
+:root[data-pics='e'] li:nth-child(even) > a > [data-frame='with'] {
+	--tilt: 2.6deg;
+}
+/* the picture's place on the card, filled where there is no picture */
+:root[data-pics='e'] [data-frame]::before {
+	content: '';
+	position: absolute;
+	inset: var(--mt) var(--ms) var(--mb);
+	border-radius: 1px;
+	background: var(--fill);
+}
+:root[data-pics='e'] [data-frame] img {
+	position: absolute;
+	top: var(--mt);
+	left: var(--ms);
+	width: calc(100% - 2 * var(--ms));
+	height: calc(100% - var(--mt) - var(--mb));
+	border-radius: 1px;
+	opacity: 1;
+}
+
+@media (hover: hover) {
+	:root[data-pics='e'] [data-member]:hover [data-frame],
+	:root[data-pics='e'] a:hover > [data-frame] {
+		rotate: 0deg;
+		translate: 0 -4px;
+		background-color: #1c2734;
+		box-shadow:
+			inset 0 1px 0 rgb(235 230 220 / 0.1),
+			0 22px 30px -16px rgb(0 0 0 / 0.85);
+	}
+	:root[data-pics='e'] a:hover > [data-frame='with'],
+	:root[data-pics='e'] a:hover > [data-frame='next'] {
+		translate: 0 -2px;
+	}
+	:root[data-pics='e'] [data-member]:hover [data-frame] img {
+		opacity: 1;
+	}
+}
+:root[data-pics='e'] [data-member]:has(a:focus-visible) [data-frame],
+:root[data-pics='e'] a:focus-visible > [data-frame] {
+	rotate: 0deg;
+	translate: 0 -4px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	:root[data-pics='e'] [data-frame][data-pic-wait] {
+		opacity: 0;
+		rotate: calc(var(--tilt) * 4);
+		translate: 0 18px;
+	}
+	:root[data-pics='e'] [data-frame][data-pic-in] {
+		animation: pic-e-in 0.9s cubic-bezier(0.3, 1.25, 0.5, 1) calc(var(--k) * 90ms) backwards;
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	:root[data-pics='e'] [data-frame] {
+		transition: none;
+	}
+}
+
+@keyframes pic-e-in {
+	from {
+		opacity: 0;
+		rotate: calc(var(--tilt) * 4);
+		translate: 0 18px;
+	}
+}

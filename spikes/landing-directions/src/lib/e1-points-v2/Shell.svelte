@@ -11,6 +11,7 @@
 	import { t } from '#lib/site/copy.js';
 	import { addressOf, carry, depart, forget, lastMove, moved, read, setSite } from './context.js';
 	import { asked, keep } from './readings.svelte.js';
+	import { keepPic } from './people/pic/which.js';
 	import Header from './Header.svelte';
 	import Footer from './Footer.svelte';
 
@@ -46,6 +47,7 @@
 		},
 		to: (path = '', terms = {}) => {
 			const query = new URLSearchParams(keep());
+			keepPic(query);
 			for (const [k, v] of Object.entries(terms)) query.set(k, v);
 			const q = query.toString();
 			return addressOf(at.lang, path) + (q ? `?${q}` : '');

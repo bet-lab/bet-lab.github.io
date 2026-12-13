@@ -10,6 +10,7 @@
 	import { firstOf, photoOf } from '../people-kit/photos.js';
 	import { groupName, groupsOf } from '../people-kit/roster.js';
 	import Opening from '../people-kit/Opening.svelte';
+	import { frame, usePics } from './pic/pic.svelte.js';
 	import { HERE as here, PREFIX as prefix } from './here.js';
 
 	const site = getSite();
@@ -20,6 +21,7 @@
 
 	let list: HTMLElement | undefined = $state();
 	listWay(here, prefix, () => list);
+	usePics();
 </script>
 
 <svelte:head>
@@ -36,7 +38,7 @@
 				{#each g.people as p (p.slug)}
 					{@const ph = photoOf(p)}
 					<li class="card" data-member={p.slug}>
-						<div class="pic" data-pic>
+						<div class="pic" data-pic data-frame="card" {@attach frame}>
 							{#if ph}<img {...ph} sizes="(max-width: 1026px) 120px, (max-width: 1504px) 11.7vw, 176px" alt={p.name} loading={early.has(p.slug) ? 'eager' : 'lazy'} decoding="async" />{/if}
 						</div>
 						<h3 class="name" lang="en" data-name>

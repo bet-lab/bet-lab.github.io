@@ -1,0 +1,119 @@
+/* c · a picture whose edge is made of points. The face stays whole in the middle; towards the edge the picture turns
+   into a fine screen of dots that thins out, so the frame has no hard edge and melts into the night whatever ground
+   the picture has (the site's own language: real pictures drawn in points). Pointing at a member (or reaching the card
+   with the keyboard): the dots swell and close up, and the whole picture stands in a softly rounded frame. Coming into
+   the window: the dots grow out of nothing and the middle fills in after them. */
+@property --pic-dot {
+	syntax: '<length>';
+	inherits: true;
+	initial-value: 0px;
+}
+@property --pic-core {
+	syntax: '<percentage>';
+	inherits: true;
+	initial-value: 0%;
+}
+@property --pic-edge {
+	syntax: '<number>';
+	inherits: true;
+	initial-value: 0;
+}
+:root[data-pics='c'] [data-frame] {
+	--pitch: 4px;
+	--pic-dot: 1.55px;
+	--pic-core: 58%;
+	--pic-edge: 0;
+	--whole: 3.4px;
+	position: relative;
+	overflow: hidden;
+	border-radius: 14px;
+	background: linear-gradient(180deg, rgb(235 230 220 / 0.09), rgb(235 230 220 / 0.02) 72%), #101b28;
+	box-shadow: none;
+	/* the middle, whole; the dots, fainter towards the corners; the two laid together */
+	mask-image:
+		radial-gradient(ellipse 50% 50% at 50% 44%, #000 var(--pic-core), transparent calc(var(--pic-core) + 22%)),
+		radial-gradient(ellipse 50% 50% at 50% 44%, #000 50%, rgb(0 0 0 / var(--pic-edge)) 118%),
+		radial-gradient(circle at 50% 50%, #000 calc(var(--pic-dot) - 0.45px), transparent var(--pic-dot));
+	mask-size:
+		100% 100%,
+		100% 100%,
+		var(--pitch) var(--pitch);
+	mask-position:
+		0 0,
+		0 0,
+		50% 40%;
+	mask-repeat: no-repeat, no-repeat, repeat;
+	mask-composite: add, intersect, add;
+	transition:
+		--pic-dot 0.55s var(--ease),
+		--pic-core 0.7s var(--ease),
+		--pic-edge 0.7s var(--ease);
+}
+:root[data-pics='c'] [data-frame='head'] {
+	--pitch: 4.5px;
+	--pic-dot: 1.75px;
+	--pic-core: 62%;
+	--whole: 3.8px;
+	border-radius: 18px;
+}
+:root[data-pics='c'] [data-frame='next'] {
+	--pitch: 3px;
+	--pic-dot: 1.15px;
+	--pic-core: 56%;
+	--whole: 2.6px;
+	border-radius: 9px;
+}
+:root[data-pics='c'] [data-frame='with'] {
+	--pitch: 2.4px;
+	--pic-dot: 0.95px;
+	--pic-core: 72%;
+	--whole: 2.1px;
+	border-radius: 6px;
+}
+:root[data-pics='c'] [data-frame] img {
+	opacity: 1;
+}
+
+@media (hover: hover) {
+	:root[data-pics='c'] [data-member]:hover [data-frame],
+	:root[data-pics='c'] a:hover > [data-frame] {
+		--pic-dot: var(--whole);
+		--pic-core: 100%;
+		--pic-edge: 1;
+		background-color: #101b28;
+	}
+	:root[data-pics='c'] [data-member]:hover [data-frame] img {
+		opacity: 1;
+	}
+}
+:root[data-pics='c'] [data-member]:has(a:focus-visible) [data-frame],
+:root[data-pics='c'] a:focus-visible > [data-frame] {
+	--pic-dot: var(--whole);
+	--pic-core: 100%;
+	--pic-edge: 1;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	:root[data-pics='c'] [data-frame][data-pic-wait] {
+		--pic-dot: 0px;
+		--pic-core: 0%;
+	}
+	:root[data-pics='c'] [data-frame][data-pic-in] {
+		animation: pic-c-in 1.3s var(--ease) calc(var(--k) * 90ms) backwards;
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	:root[data-pics='c'] [data-frame] {
+		transition: none;
+	}
+}
+
+@keyframes pic-c-in {
+	0% {
+		--pic-dot: 0px;
+		--pic-core: 0%;
+	}
+	45% {
+		--pic-core: 0%;
+	}
+}
