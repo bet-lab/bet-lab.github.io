@@ -101,6 +101,9 @@ for (const ch of GLYPHS) {
 }
 const state = (ch, S, opsz) =>
 	data.glyphs[ch].find((s) => s.S === S && s.opsz === opsz && s.corner === 100 && s.ebar === 4);
+/** Whether a state has the commands of `ops`, each with the numbers it takes (so a number that moved from one command to the next is seen). */
+const shaped = (s, ops) =>
+	Array.isArray(s?.commands) && s.commands.map((c) => (Array.isArray(c) ? c[0] : '?')).join('') === ops && s.commands.every((c) => c.length - 1 === ARITY[c[0]]);
 
 // The small cut. Below a wordmark height of 24px the font opens every gap between letters and
 // changes nothing else; the path data lists that at the font's size masters, which are also where
@@ -184,7 +187,7 @@ for (const g of glyphs) {
 			const s = state(g.ch, S, opsz);
 			const shift = (s.advance - g.at[k][0]) / 2;
 			const nums = Array.isArray(s.commands) ? s.commands.flatMap((c) => c.slice(1)) : [];
-			if (!Array.isArray(s.commands) || s.commands.map((c) => c[0]).join('') !== g.ops || nums.length !== g.at[k].length - 1)
+			if (!shaped(s, g.ops) || nums.length !== g.at[k].length - 1)
 				fail(`${g.ch} at S ${S}, opsz ${opsz} does not have the commands of the normal cut`);
 			// numbers come in x, y pairs; the path data is rounded to hundredths
 			const off = Math.max(...nums.map((v, i) => Math.abs(finite(v, `a number of ${g.ch}`) - (g.at[k][i + 1] + (i % 2 ? 0 : shift)))));
@@ -221,7 +224,7 @@ for (const g of glyphs) {
 		if (!s) fail(`the path data does not draw ${g.ch} at S ${S}, which the masters are held against`);
 		const nums = [s.advance, ...(Array.isArray(s.commands) ? s.commands.flatMap((c) => c.slice(1)) : [])];
 		const ours = drawn(g, S);
-		if (!Array.isArray(s.commands) || s.commands.map((c) => c[0]).join('') !== g.ops || nums.length !== ours.length)
+		if (!shaped(s, g.ops) || nums.length !== ours.length)
 			fail(`${g.ch} at S ${S} does not have the commands of the masters`);
 		const off = Math.max(...nums.map((v, k) => Math.abs(finite(v, `a number of ${g.ch} at S ${S}`) - ours[k])));
 		if (!(off <= TOLERANCE)) fail(`${g.ch} drawn at S ${S} between its masters is ${off.toFixed(2)} units from the brand's own S ${S}`);
@@ -243,8 +246,11 @@ for (const g of glyphs) {
 			if (!s) fail(`the path data does not draw ${g.ch} at S ${S}, opsz ${opsz}, which the small cut is held against`);
 			const ours = drawn(g, S);
 			const shift = (finite(s.advance, `advance of ${g.ch}`) - ours[0]) / 2;
+			// what the advance gains here is the small cut's gap at this size (one number for every letter)
+			const gap = smallCut[sizes.indexOf(opsz)][1];
+			if (Math.abs(shift * 2 - gap) > 0.05) fail(`${g.ch} at S ${S}, opsz ${opsz} gains ${(shift * 2).toFixed(2)} of advance where the small cut's gap is ${gap}`);
 			const nums = Array.isArray(s.commands) ? s.commands.flatMap((c) => c.slice(1)) : [];
-			if (!Array.isArray(s.commands) || s.commands.map((c) => c[0]).join('') !== g.ops || nums.length !== ours.length - 1)
+			if (!shaped(s, g.ops) || nums.length !== ours.length - 1)
 				fail(`${g.ch} at S ${S}, opsz ${opsz} does not have the commands of the masters`);
 			const off = Math.max(...nums.map((v, k) => Math.abs(finite(v, `a number of ${g.ch}`) - (ours[k + 1] + (k % 2 ? 0 : shift)))));
 			if (!(off <= TOLERANCE)) fail(`${g.ch} at S ${S}, opsz ${opsz} is ${off.toFixed(2)} units from its normal cut drawn between the masters, moved sideways`);
@@ -252,23 +258,20 @@ for (const g of glyphs) {
 	}
 }
 
-// What the box and the part under it are made of: the units say the b, t and l stand from the top
-// of the box (0) to the baseline (ascender), and only the round e goes below it, by exactly what
-// the path data calls the descender — at every weight, in the normal cut and in every small size.
-// The logo file's frame is checked against the sum of the two above, so these are what make the
-// pair mean something.
-const REACHES_BELOW = ['e'];
-const REACH_TOL = 0.05;
+// A letter carried at more weights than the four masters (the e) has them because one stretch of it
+// does not move in a straight line between the masters — its curled lower stroke, the numbers
+// WEIGHT_CURVED gives. Everything else of it, and its advance, has to land where the four masters
+// put it, within TOLERANCE, at every weight it is carried at: the extra weights add the curl, nothing else.
+const WEIGHT_CURVED = { e: [34, 56] };
 for (const g of glyphs) {
-	const rows = [...g.at, ...(g.small ?? []).flat()];
-	for (const nums of rows) {
-		const ys = nums.filter((_, k) => k >= 2 && k % 2 === 0);
-		const [top, bottom] = [Math.min(...ys), Math.max(...ys)];
-		if (!REACHES_BELOW.includes(g.ch) && Math.abs(bottom - ascender) > REACH_TOL) fail(`${g.ch} ends at ${bottom}, not on the baseline (${ascender})`);
-		if (REACHES_BELOW.includes(g.ch) && Math.abs(bottom - (ascender - descender)) > REACH_TOL)
-			fail(`${g.ch} reaches ${bottom} where the path data's descender puts it: ${ascender - descender}`);
-		if ('btl'.includes(g.ch) && Math.abs(top) > REACH_TOL) fail(`${g.ch} starts at ${top}, not at the top of the box (0)`);
-	}
+	if (g.weights === weights) continue;
+	const [lo, hi] = WEIGHT_CURVED[g.ch] ?? fail(`${g.ch} is carried at more weights than the masters, and the stretch that needs them is not said`);
+	const masters = weights.map((S) => g.at[g.weights.indexOf(S)] ?? fail(`${g.ch} has no master at S ${S}`));
+	g.weights.forEach((S, k) => {
+		const ours = drawnFrom(masters, weights, S);
+		const off = Math.max(...g.at[k].map((v, n) => (n >= 1 && n - 1 >= lo && n - 1 <= hi ? 0 : Math.abs(v - ours[n]))));
+		if (!(off <= TOLERANCE)) fail(`${g.ch} at S ${S} is ${off.toFixed(2)} units from where the four masters put it outside its curled stroke`);
+	});
 }
 
 // The logo file: one path per letter. It is the same word at the logo weight, so the outlines
@@ -277,6 +280,8 @@ for (const g of glyphs) {
 // runs the other way round lies in the same place and still fills a letter's counter.
 const logo = resolve(brand, 'dist/logo/betlab-wordmark-light.svg');
 const svg = read(logo);
+// the paths are read as they stand, so nothing may move or clip them from outside
+if (/\btransform\s*=|<g[\s>]|<use[\s>]|<defs|<clipPath|<mask|<style|<image/i.test(svg)) fail('the logo file moves or clips its paths from outside (transform, group, clip or mask): they are read as they stand');
 const box = /viewBox="0 0 (\d+(?:\.\d+)?) (\d+(?:\.\d+)?)"/.exec(svg);
 if (!box) fail('the logo file has no viewBox that starts at 0 0');
 const all = [...svg.matchAll(/<path\b[^>]*>/g)];
@@ -455,6 +460,26 @@ const turn = (run) => {
 	for (let i = 1; i < run.length; i++) twice += run[i - 1][0] * run[i][1] - run[i][0] * run[i - 1][1];
 	return Math.sign(twice);
 };
+// What the box and the part under it are made of: the units say the b, t and l stand from the top
+// of the box (0) to the baseline (ascender), and only the round e goes below it, by exactly what
+// the path data calls the descender — at every weight, in the normal cut and in every small size.
+// The logo file's frame is checked against the sum of the two above, so these are what make the
+// pair mean something.
+const REACHES_BELOW = ['e'];
+const REACH_TOL = 0.05;
+for (const g of glyphs) {
+	const rows = [...g.at, ...(g.small ?? []).flat()];
+	for (const nums of rows) {
+		// along the curves themselves, not their control points (a control point may lie beyond the outline)
+		const ys = trace(readDrawn(g, nums)).flat().map((p) => p[1]);
+		const [top, bottom] = [Math.min(...ys), Math.max(...ys)];
+		if (!REACHES_BELOW.includes(g.ch) && Math.abs(bottom - ascender) > REACH_TOL) fail(`${g.ch} ends at ${bottom}, not on the baseline (${ascender})`);
+		if (REACHES_BELOW.includes(g.ch) && Math.abs(bottom - (ascender - descender)) > REACH_TOL)
+			fail(`${g.ch} reaches ${bottom} where the path data's descender puts it: ${ascender - descender}`);
+		if ('btl'.includes(g.ch) && Math.abs(top) > REACH_TOL) fail(`${g.ch} starts at ${top}, not at the top of the box (0)`);
+	}
+}
+
 // Every master on its own, and its contours running the same way round at every weight: between
 // two masters each number moves in a straight line, which only draws a letter if they agree.
 for (const g of glyphs) {
@@ -520,7 +545,7 @@ for (const g of glyphs) {
 			const shift = (s.advance - plain.advance) / 2;
 			const nums = Array.isArray(s.commands) ? s.commands.flatMap((c) => c.slice(1)).map((v, i) => finite(v, `a number of ${g.ch}`) - (i % 2 ? 0 : shift)) : [];
 			const ours = drawnFrom(rows, g.weights, S).slice(1);
-			if (nums.length !== ours.length) fail(`${g.ch} at S ${S}, ${SMALL_NAMES[si]} does not have the commands of the masters`);
+			if (!shaped(s, g.ops) || nums.length !== ours.length) fail(`${g.ch} at S ${S}, ${SMALL_NAMES[si]} does not have the commands of the masters`);
 			const off = Math.max(...nums.map((v, k) => Math.abs(v - ours[k])));
 			if (!(off <= TOLERANCE)) fail(`${g.ch} drawn at S ${S}, ${SMALL_NAMES[si]} between its masters is ${off.toFixed(2)} units from the brand's own`);
 		}
