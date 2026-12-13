@@ -47,9 +47,12 @@ export const usePics = () => {
 // reaches the window. Waiting only hides a frame (no form moves or clips it then), so where the frame stands is where it
 // is watched, and it comes in as soon as a pixel of what it draws shows: inside the window and below the head line,
 // which stands over the page on its own ground. The line's height is the page's `--head`; the watcher is made again when
-// a resize changes it. A page opened in a frame of another page is watched against the tab's window as well (its own may
-// stand partly out of the page around it): a frame shows there only where both see some of it, and is first judged
-// when both have said where it is.
+// a resize changes it.
+//
+// A page opened in a frame of another page has no way in: what the page around it shows of the frame, and what it lays
+// over it (its own head line, a panel, a clip from another origin), cannot be known from inside, so no picture there
+// waits to be seen — every one is drawn as it is, as when the script is off. The watcher still says which are in the
+// page's own window (`data-pic-live`).
 //
 // What is watched is an empty box laid in the frame over the part its form draws: the whole frame, or less where the
 // form leaves an empty band at the top or the foot (b's ring stands low) and says so as fractions of the frame's height,
@@ -64,11 +67,8 @@ export const usePics = () => {
 // watched again — what was queued while it was open is dropped, what shows at that moment comes in, and what has gone
 // by waits.
 let watcher: IntersectionObserver | undefined;
-/** in a frame of another page, the watcher on the tab's window */
-let outer: IntersectionObserver | undefined;
-/** what each watcher last said of a box: some of it shows (`own`, in the page's window below the head line; `tab`, in
- *  the tab's window) */
-const sides = new WeakMap<Element, { own?: boolean; tab?: boolean }>();
+/** the page is opened in a frame of another page (then nothing waits) */
+let framed = false;
 /** the head line's height the watcher was made for */
 let under = 0;
 /** each frame watched, with the box of what it draws */
@@ -505,27 +505,21 @@ const turnOver = () => {
 	if (closed) rewatch();
 };
 
-const report = (entries: IntersectionObserverEntry[], from?: IntersectionObserver) => {
+const report = (entries: IntersectionObserverEntry[]) => {
 	const came: HTMLElement[] = [];
-	const tab = from !== undefined && from === outer;
 	// While Contact's panel is open, a frame that shows is seen on the next frame (lookNow), where it stands then against
 	// the panel: a report says where it stood when it was made, and the page may have moved since.
 	const contact = contactIn() !== null;
 	for (const e of entries) {
 		const el = frames.get(e.target);
 		if (!el || watching.get(el) !== e.target) continue;
-		const said = sides.get(e.target) ?? {};
-		said[tab ? 'tab' : 'own'] = shows(e);
-		sides.set(e.target, said);
-		// not judged before every watcher has said where the box is (a frame in sight would wait, then come in)
-		if (said.own === undefined || (outer && said.tab === undefined)) continue;
-		const now = said.own && (!outer || said.tab === true);
+		const now = shows(e);
 		if (now) el.dataset.picLive = '';
 		else {
 			delete el.dataset.picLive;
 			hide(el, false);
 		}
-		if (seen.has(el)) continue;
+		if (seen.has(el) || framed) continue;
 		if (!now) {
 			waiting.add(el);
 			el.dataset.picWait = '';
@@ -553,8 +547,7 @@ const make = (one: Element) => {
 		return new IntersectionObserver(report, how);
 	}
 };
-/** In a frame of another page: a watcher on the tab's window (by default the root, which the page's own window and every
- *  page around it clip), without a margin (the head line is the page's own). */
+/** the page is opened in a frame of another page (if that cannot be read, it is taken to be) */
 const inFrame = () => {
 	try {
 		return window.top !== window.self;
@@ -562,7 +555,6 @@ const inFrame = () => {
 		return true;
 	}
 };
-const makeOuter = () => (inFrame() ? new IntersectionObserver(report, { threshold: [0, 1e-6] }) : undefined);
 
 /** The frames are watched again: reports already queued are dropped, and the new watcher's first reports say where
  * every frame is now. */
@@ -571,15 +563,8 @@ const rewatch = () => {
 	if (!watcher || !one) return;
 	watcher.takeRecords();
 	watcher.disconnect();
-	outer?.takeRecords();
-	outer?.disconnect();
 	watcher = make(one);
-	outer = makeOuter();
-	for (const box of watching.values()) {
-		sides.delete(box);
-		watcher.observe(box);
-		outer?.observe(box);
-	}
+	for (const box of watching.values()) watcher.observe(box);
 };
 
 /** After a resize: if the head line changed height, the frames are watched again under the new one (what was queued
@@ -595,17 +580,14 @@ const start = () => {
 	starting = false;
 	const one = watching.keys().next().value;
 	if (watcher || !one) return;
+	framed = inFrame();
 	watcher = make(one);
-	outer = makeOuter();
 	window.addEventListener('resize', refit);
 	over = false;
 	panel = null;
 	cover = new MutationObserver(turnOver);
 	cover.observe(document.body, { childList: true, subtree: true });
-	for (const box of watching.values()) {
-		watcher.observe(box);
-		outer?.observe(box);
-	}
+	for (const box of watching.values()) watcher.observe(box);
 	turnOver();
 };
 
@@ -614,22 +596,15 @@ export const frame = (el: HTMLElement) => {
 	if (!shown) return;
 	const box = drawnIn(el);
 	watching.set(el, box);
-	if (watcher) {
-		watcher.observe(box);
-		outer?.observe(box);
-	} else if (!starting) {
+	if (watcher) watcher.observe(box);
+	else if (!starting) {
 		starting = true;
 		queueMicrotask(start);
 	}
 	return () => {
 		// reports already queued: this frame's are dropped (it may be watched again at once), the others' are read now
-		const own = watcher;
-		const tab = outer;
-		const rest = own?.takeRecords().filter((e) => e.target !== box) ?? [];
-		const restTab = tab?.takeRecords().filter((e) => e.target !== box) ?? [];
-		own?.unobserve(box);
-		tab?.unobserve(box);
-		sides.delete(box);
+		const rest = watcher?.takeRecords().filter((e) => e.target !== box) ?? [];
+		watcher?.unobserve(box);
 		box.remove();
 		// the frame's state is its own box's (a frame attached again before this let go keeps what its new box found)
 		if (watching.get(el) === box) {
@@ -645,8 +620,6 @@ export const frame = (el: HTMLElement) => {
 		if (watching.size === 0) {
 			watcher?.disconnect();
 			watcher = undefined;
-			outer?.disconnect();
-			outer = undefined;
 			cover?.disconnect();
 			cover = undefined;
 			over = false;
@@ -655,7 +628,6 @@ export const frame = (el: HTMLElement) => {
 			window.removeEventListener('resize', refit);
 			lookOn(false);
 		}
-		report(rest, own);
-		report(restTab, tab);
+		report(rest);
 	};
 };
