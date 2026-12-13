@@ -52,6 +52,9 @@
 :root[data-pics='a'] a:focus-visible > [data-frame]::after {
 	box-shadow: inset 0 0 0 1.5px var(--lit);
 }
+:root[data-pics='a'] a:focus-visible > [data-frame] {
+	border-radius: 57% 43% 42% 58% / 46% 55% 45% 54%;
+}
 
 @media (prefers-reduced-motion: no-preference) {
 	:root[data-pics='a'] [data-frame='card'][data-pic-live],

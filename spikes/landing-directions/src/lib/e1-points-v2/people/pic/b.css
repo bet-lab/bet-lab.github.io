@@ -63,7 +63,8 @@
 }
 
 @media (hover: hover) {
-	:root[data-pics='b'] [data-member]:hover [data-frame] {
+	:root[data-pics='b'] [data-member]:hover [data-frame],
+	:root[data-pics='b'] a:hover > [data-frame] {
 		background-color: transparent;
 	}
 	:root[data-pics='b'] [data-member]:hover [data-frame] img,

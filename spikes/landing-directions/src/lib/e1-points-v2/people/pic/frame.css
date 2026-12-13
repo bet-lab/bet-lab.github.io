@@ -23,3 +23,15 @@
 :root[data-pics] :nth-child(5n + 5) > a > [data-frame] {
 	--k: 4;
 }
+/* While a frame waits out of the window and while it comes in, its way in is the form's keyframes alone: a hover's
+   transition started by the step out of waiting would otherwise run over them (a transition outranks an animation). */
+@media (prefers-reduced-motion: no-preference) {
+	:root[data-pics] [data-frame][data-pic-wait],
+	:root[data-pics] [data-frame][data-pic-in],
+	:root[data-pics] [data-frame][data-pic-wait] img,
+	:root[data-pics] [data-frame][data-pic-in] img,
+	:root[data-pics] [data-frame][data-pic-wait]::before,
+	:root[data-pics] [data-frame][data-pic-in]::before {
+		transition: none;
+	}
+}
