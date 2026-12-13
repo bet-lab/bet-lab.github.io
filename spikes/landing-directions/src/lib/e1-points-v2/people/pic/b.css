@@ -126,11 +126,13 @@
 		rotate: calc(var(--k) * 75deg + 90deg);
 	}
 	/* drawn in about the same middle (0.95 of 49.35 hundredths of the width), the ring stands from 17.494% to 92.506% of
-	   the frame's height, 3.1175 hundredths of its width in from each side */
+	   the frame's height, 3.1175 hundredths of its width in from each side; the picture's disc will stand 1.07 times as
+	   large (said for Contact's test, as its own size is held small while the frame waits) */
 	:root[data-pics='b'] [data-member]:hover [data-frame] {
 		--pic-drawn-top: 0.17494;
 		--pic-drawn-foot: 0.07494;
 		--pic-drawn-side: 0.031175;
+		--pic-drawn-grow: 1.07;
 	}
 	:root[data-pics='b'] a:hover > [data-frame]::after {
 		opacity: 1;
@@ -150,6 +152,7 @@
 	--pic-drawn-top: 0.17494;
 	--pic-drawn-foot: 0.07494;
 	--pic-drawn-side: 0.031175;
+	--pic-drawn-grow: 1.07;
 }
 :root[data-pics='b'] a:focus-visible > [data-frame]::after {
 	opacity: 1;

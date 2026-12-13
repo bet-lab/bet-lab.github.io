@@ -189,8 +189,9 @@ const reaches = (o: number[], l: number, r: number, t: number, b: number) => {
  * half width (the box being the ring's square, sized with the ring) about the box's middle: `--pic-drawn-dots` so many dots
  * evenly round from the right, at a distance, of a radius, then after a slash more dots, each an angle (degrees, the way
  * the page turns, from the right), a distance and a radius; `--pic-drawn-disc` the disc's radius. The dots turn as the
- * frame's `::after` (the ring) does; the disc is as large as the frame's `::before` stands against the ring, or will stand
- * when its way in has played (it grows in). None when the form gives no dots. */
+ * frame's `::after` (the ring) does; the disc is as large as the frame's `::before` stands against the ring, or as large
+ * as it will stand: when its way in has played (it grows in) and its own size is no longer held small while the frame
+ * waits, at what `--pic-drawn-grow` says (b's picture swells for a member pointed at). None when the form gives no dots. */
 const dotsOf = (el: HTMLElement, bs: CSSStyleDeclaration, at: DOMRectReadOnly): Circle[] | undefined => {
 	const [even = '', more = ''] = bs.getPropertyValue('--pic-drawn-dots').split('/');
 	const nums = (q: string) => q.trim().split(/\s+/).map(Number);
@@ -209,7 +210,8 @@ const dotsOf = (el: HTMLElement, bs: CSSStyleDeclaration, at: DOMRectReadOnly): 
 	const all = [...Array.from({ length: n }, (_, i) => dot((360 / n) * i, d, r)), ...marks.map(([a, q, w]) => dot(a, q, w))];
 	const disc = numberIn(bs.getPropertyValue('--pic-drawn-disc'));
 	if (disc > 0) {
-		const grown = Math.max(sizeOf(getComputedStyle(el, '::before')), 1);
+		const grows = Math.max(numberIn(bs.getPropertyValue('--pic-drawn-grow')), 1);
+		const grown = Math.max(sizeOf(getComputedStyle(el, '::before')), grows);
 		all.push([cx, cy, (disc * half * grown) / sizeOf(ring)]);
 	}
 	return all;
