@@ -30,10 +30,18 @@ export const usePics = () => {
 		if (!v) return;
 		const root = document.documentElement;
 		open++;
+		// the frames drawn before the form is shown (or before it takes another's place) take its look at once: for that
+		// moment nothing eases (frame.css), so they stand as the form has them, as a frame drawn after
+		const turn = root.dataset.pics !== v;
+		if (turn) root.dataset.picsStill = '';
 		root.dataset.pics = v;
 		// the engine knows the properties the forms register (frame.css), so a form may move by them (c's dots grow by
 		// them on the way in; an engine without registration would step them, so there it comes in by its opacity)
 		if (getComputedStyle(root).getPropertyValue('--pic-drawn-top').trim()) root.dataset.picsRegistered = '';
+		if (turn) {
+			root.getBoundingClientRect();
+			delete root.dataset.picsStill;
+		}
 		return () => {
 			if (--open > 0) return;
 			delete root.dataset.pics;

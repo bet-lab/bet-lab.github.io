@@ -90,6 +90,12 @@
 	border-radius: 1px;
 	opacity: 1;
 }
+/* A card of the list lies a little past its box: turned (at most 1.6°, so by under 1.8% of its width at the sides and
+   1.4% at the top) or, pointed at, lifted 4px. The name's link, which the whole card answers to, reaches as far, and
+   the same askew or straightened, so that wherever the print shows a click on it opens the member's page. */
+:root[data-pics='e'] [data-member] [data-name] a::after {
+	margin: calc(-1 * max(4px, 1.4%)) -1.8% 0;
+}
 /* An engine without container units (Safari before 16) sizes a card of the list by what it holds: there the picture
    stays in the flow, as in the frame as it is, so that it counts towards the card's width the same; it stands where it
    stands otherwise — the margins in the width's terms (a 4:5 frame: 4.8% of its height is 6% of its width), the picture

@@ -84,6 +84,17 @@
 	view-transition-name: none !important;
 }
 
+/* The moment a form is shown, or another takes its place, the frames already drawn take its look at once: nothing they
+   draw eases into it from the look they had (pic.svelte.ts lays this on the root for that moment alone). */
+:root[data-pics-still] [data-frame],
+:root[data-pics-still] [data-frame] *,
+:root[data-pics-still] [data-frame]::before,
+:root[data-pics-still] [data-frame]::after,
+:root[data-pics-still] [data-frame] *::before,
+:root[data-pics-still] [data-frame] *::after {
+	transition: none !important;
+}
+
 /* While a frame waits out of the window and while it comes in, its way in is the form's keyframes alone: a hover's
    transition started by the step out of waiting would otherwise run over them (a transition outranks an animation), and
    a frame going into waiting is out of sight at once. A form's way in moves only what a point at the member leaves alone
