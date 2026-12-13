@@ -90,6 +90,18 @@
 	:root[data-pics='a'] [data-frame][data-pic-in] img {
 		animation: pic-a-in 0.95s var(--ease) calc(var(--k) * 90ms) backwards;
 	}
+	/* the way in is the picture's alone: the pebble's shape and its rim still ease while it comes in (frame.css stops
+	   the rest), so that a point at the member then changes them as at any time */
+	:root[data-pics='a'] [data-frame='card'][data-pic-in] {
+		transition: border-radius 0.9s var(--ease);
+	}
+	:root[data-pics='a'] [data-frame='with'][data-pic-in],
+	:root[data-pics='a'] [data-frame='next'][data-pic-in] {
+		transition: border-radius 0.7s var(--ease);
+	}
+	:root[data-pics='a'] [data-frame][data-pic-in]::after {
+		transition: box-shadow 0.45s var(--ease);
+	}
 }
 @media (prefers-reduced-motion: reduce) {
 	:root[data-pics='a'] [data-frame],

@@ -530,7 +530,15 @@ const make = (one: Element) => {
 	under = headAt(one);
 	// past an edge by a hair: far under the least step of a layout (1/64 px) over the tallest box, so the first bit of a
 	// box past the edge it was touching is reported
-	return new IntersectionObserver(report, { rootMargin: `${-under}px 0px 0px`, threshold: [0, 1e-6] });
+	const how = { rootMargin: `${-under}px 0px 0px`, threshold: [0, 1e-6] };
+	// the page's own window is the root, so that the head line is taken off the top of it in a frame of another page
+	// too (the window of the whole tab is the root by default, and the margin is laid on that); an engine that does not
+	// take a document as a root watches the tab's
+	try {
+		return new IntersectionObserver(report, { ...how, root: document });
+	} catch {
+		return new IntersectionObserver(report, how);
+	}
 };
 
 /** The frames are watched again: reports already queued are dropped, and the new watcher's first reports say where
