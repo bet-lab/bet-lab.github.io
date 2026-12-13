@@ -9,6 +9,7 @@
 	// the right, so the page is used and no line grows long. What the record does not have is not
 	// given a place. The foot leads to the members before and after.
 	import { t } from '#lib/site/copy.js';
+	import Mail from '#lib/site/Mail.svelte';
 	import { areasOf, coauthorsOf, worksBy, type Person } from '#lib/site/people.js';
 	import { topics, topicsOf } from '#lib/site/topics.js';
 	import AreaMark from '../AreaMark.svelte';
@@ -81,7 +82,7 @@
 					{#if p.email}
 						<div>
 							<dt>{t.email[lang]}</dt>
-							<dd lang="en"><a class="link" href="mailto:{p.email}">{p.email}</a></dd>
+							<dd lang="en"><Mail class="link" /></dd>
 						</div>
 					{/if}
 				{:else}

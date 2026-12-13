@@ -1,6 +1,8 @@
 // What the pages say about the lab. Everything here is already public: the lab's current website
 // (its statement, members, news, notes on its research), its GitHub organization, and the group
 // leader's contact details and record. Wording written for this study lives in copy.ts and topics.ts.
+import { mailAddress } from './mail.js';
+
 export const lab = {
 	name: 'betlab',
 	fullName: 'Building Energy Technology lab',
@@ -21,7 +23,9 @@ export const lab = {
 const addressParts = ['77, Yongbong-ro, Buk-gu,', 'Gwangju 61186, Republic of Korea'] as const;
 
 export const contact = {
-	email: 'wonjun.choi@jnu.ac.kr',
+	/** the address as a value; it is not written out in this file or any script (mail.ts), and a page
+	 *  that shows it uses Mail.svelte so the prerendered page does not hold it either */
+	email: mailAddress(),
 	phone: '+82-62-530-1634',
 	place: 'School of Architecture, Chonnam National University',
 	/** the same place in the parts a line may break between */

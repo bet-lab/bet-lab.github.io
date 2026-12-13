@@ -5,6 +5,7 @@
 	import { t, ways, type Way } from '#lib/site/copy.js';
 	import { day } from '#lib/site/dates.js';
 	import { contact, news, study } from '#lib/site/facts.js';
+	import Mail from '#lib/site/Mail.svelte';
 	import { getSite } from '../context.js';
 
 	let { way }: { way: Way } = $props();
@@ -13,7 +14,6 @@
 	const lang = $derived(site.lang);
 
 	const other = $derived(ways.find((w) => w.id !== way.id)!);
-	const mail = $derived(`mailto:${contact.email}?subject=${encodeURIComponent(`[betlab] ${way.subject}`)}`);
 	const shared = news.filter((n) => /^collaborative research/i.test(n.title));
 </script>
 
@@ -85,11 +85,11 @@
 				<li>{line}</li>
 			{/each}
 		</ul>
-		<a class="btn" href={mail}>{way.cta[lang]}</a>
+		<Mail class="btn" subject="[betlab] {way.subject}" label={way.cta[lang]} />
 		<dl>
 			<div>
 				<dt>{t.email[lang]}</dt>
-				<dd><a class="link" href="mailto:{contact.email}">{contact.email}</a></dd>
+				<dd><Mail class="link" /></dd>
 			</div>
 			<div>
 				<dt>{t.phone[lang]}</dt>
@@ -206,7 +206,7 @@
 		border-radius: 50%;
 		background: var(--amber);
 	}
-	aside .btn {
+	aside :global(.btn) {
 		width: 100%;
 		justify-content: center;
 	}
