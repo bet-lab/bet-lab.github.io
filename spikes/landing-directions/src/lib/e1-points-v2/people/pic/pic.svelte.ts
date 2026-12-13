@@ -447,18 +447,30 @@ const lookNow = () => {
 const look = () => {
 	if (!looking) looking = requestAnimationFrame(lookNow);
 };
+/** fonts being fetched: once they are all in (WebKit says when they start, not always when they are done) */
+const fontsIn = () => {
+	if (document.fonts?.status === 'loading') void document.fonts.ready.then(look);
+};
+/** while Contact's panel is open, what moves frames on the screen without the watcher telling: the page or the window
+ *  moving, the pointer coming onto or off something (a hover changes what is drawn), a font arriving late (the lines
+ *  above a frame break again and move it) */
 const lookOn = (on: boolean) => {
 	if (on) {
 		addEventListener('scroll', look, { passive: true });
 		addEventListener('resize', look);
 		addEventListener('pointerover', look, { capture: true, passive: true });
 		addEventListener('pointerout', look, { capture: true, passive: true });
+		document.fonts?.addEventListener('loading', fontsIn);
+		document.fonts?.addEventListener('loadingdone', look);
+		fontsIn();
 		return;
 	}
 	removeEventListener('scroll', look);
 	removeEventListener('resize', look);
 	removeEventListener('pointerover', look, true);
 	removeEventListener('pointerout', look, true);
+	document.fonts?.removeEventListener('loading', fontsIn);
+	document.fonts?.removeEventListener('loadingdone', look);
 	if (looking) cancelAnimationFrame(looking);
 	looking = 0;
 };

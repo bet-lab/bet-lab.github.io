@@ -46,7 +46,9 @@
 	--mb: 10.4%;
 }
 :root[data-pics='e'] [data-frame='next'] {
-	--tilt: calc(-2deg + var(--k) * 3.6deg);
+	/* the member before, and the member after below (each a plain angle: the script reads the turn at rest, and an
+	   engine that does not register it would give it as a sum) */
+	--tilt: -2deg;
 	--mt: 4px;
 	--ms: 4px;
 	--mb: 10px;
@@ -54,6 +56,9 @@
 	box-shadow:
 		inset 0 0 0 1px rgb(235 230 220 / 0.05),
 		0 6px 12px -6px rgb(0 0 0 / 0.75);
+}
+:root[data-pics='e'] a.after > [data-frame='next'] {
+	--tilt: 1.6deg;
 }
 :root[data-pics='e'] [data-frame='with'] {
 	--tilt: -3deg;
