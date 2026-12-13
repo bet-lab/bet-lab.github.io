@@ -20,12 +20,23 @@
 	// does not run while a page is written out). It follows the address however it changes, also on a
 	// way back the router takes without a navigation — after the page has come alive, not while it does:
 	// a picture's address that already differs then is not mended. The key that once picked a way of the
-	// probability place (`prob`) picks nothing now, and is not carried on.
+	// probability place (`prob`) picks nothing now, and is not carried on; the rest of the query is kept as it
+	// was written.
 	let search = $state('');
 	$effect(() => {
-		const q = new URLSearchParams(page.url.search);
-		q.delete('prob');
-		const s = q.toString();
+		const key = (part: string) => {
+			const k = part.split('=')[0].replace(/\+/g, ' ');
+			try {
+				return decodeURIComponent(k);
+			} catch {
+				return k;
+			}
+		};
+		const s = page.url.search
+			.slice(1)
+			.split('&')
+			.filter((part) => part && key(part) !== 'prob')
+			.join('&');
 		search = s ? `?${s}` : '';
 	});
 	// The document follows the reader from one language to the other, and is handed back as it was
