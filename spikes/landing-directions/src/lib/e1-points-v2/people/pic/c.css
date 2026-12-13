@@ -13,6 +13,11 @@
 	inherits: true;
 	initial-value: 0%;
 }
+@property --pic-mid {
+	syntax: '<number>';
+	inherits: true;
+	initial-value: 0;
+}
 @property --pic-edge {
 	syntax: '<number>';
 	inherits: true;
@@ -22,6 +27,7 @@
 	--pitch: 4px;
 	--pic-dot: 1.55px;
 	--pic-core: 58%;
+	--pic-mid: 1;
 	--pic-edge: 0;
 	--whole: 3.4px;
 	position: relative;
@@ -31,7 +37,7 @@
 	box-shadow: none;
 	/* the middle, whole; the dots, fainter towards the corners; the two laid together */
 	mask-image:
-		radial-gradient(ellipse 50% 50% at 50% 44%, #000 var(--pic-core), transparent calc(var(--pic-core) + 22%)),
+		radial-gradient(ellipse 50% 50% at 50% 44%, rgb(0 0 0 / var(--pic-mid)) var(--pic-core), transparent calc(var(--pic-core) + 22%)),
 		radial-gradient(ellipse 50% 50% at 50% 44%, #000 50%, rgb(0 0 0 / var(--pic-edge)) 118%),
 		radial-gradient(circle at 50% 50%, #000 calc(var(--pic-dot) - 0.45px), transparent var(--pic-dot));
 	mask-size:
@@ -97,6 +103,7 @@
 	:root[data-pics='c'] [data-frame][data-pic-wait] {
 		--pic-dot: 0px;
 		--pic-core: 0%;
+		--pic-mid: 0;
 	}
 	:root[data-pics='c'] [data-frame][data-pic-in] {
 		animation: pic-c-in 1.3s var(--ease) calc(var(--k) * 90ms) backwards;
@@ -112,8 +119,10 @@
 	0% {
 		--pic-dot: 0px;
 		--pic-core: 0%;
+		--pic-mid: 0;
 	}
 	45% {
 		--pic-core: 0%;
+		--pic-mid: 0;
 	}
 }

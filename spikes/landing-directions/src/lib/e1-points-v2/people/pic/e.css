@@ -121,8 +121,6 @@
 @media (prefers-reduced-motion: no-preference) {
 	:root[data-pics='e'] [data-frame][data-pic-wait] {
 		opacity: 0;
-		rotate: calc(var(--tilt) * 4);
-		translate: 0 18px;
 	}
 	:root[data-pics='e'] [data-frame][data-pic-in] {
 		animation: pic-e-in 0.9s cubic-bezier(0.3, 1.25, 0.5, 1) calc(var(--k) * 90ms) backwards;

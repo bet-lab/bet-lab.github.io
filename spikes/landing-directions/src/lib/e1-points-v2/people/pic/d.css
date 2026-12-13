@@ -38,8 +38,7 @@
 	:root[data-pics='d'] [data-member]:hover [data-frame] img,
 	:root[data-pics='d'] a:hover > [data-frame] img {
 		opacity: 1;
-		scale: 1.07;
-		translate: 0 -2%;
+		scale: 1.08;
 	}
 	:root[data-pics='d'] [data-member]:hover [data-frame]::after,
 	:root[data-pics='d'] a:hover > [data-frame]::after {
@@ -48,8 +47,7 @@
 }
 :root[data-pics='d'] [data-member]:has(a:focus-visible) [data-frame] img,
 :root[data-pics='d'] a:focus-visible > [data-frame] img {
-	scale: 1.07;
-	translate: 0 -2%;
+	scale: 1.08;
 }
 :root[data-pics='d'] [data-member]:has(a:focus-visible) [data-frame]::after,
 :root[data-pics='d'] a:focus-visible > [data-frame]::after {
@@ -58,7 +56,7 @@
 
 @media (prefers-reduced-motion: no-preference) {
 	:root[data-pics='d'] [data-frame][data-pic-wait] {
-		clip-path: inset(100% 0 0 0);
+		opacity: 0;
 	}
 	:root[data-pics='d'] [data-frame][data-pic-in] {
 		animation: pic-d-open 1s cubic-bezier(0.65, 0, 0.25, 1) calc(var(--k) * 100ms) backwards;

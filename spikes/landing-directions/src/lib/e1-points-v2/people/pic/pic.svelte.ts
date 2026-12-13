@@ -33,60 +33,60 @@ export const usePics = () => {
 };
 
 // One watcher for every frame. A frame in the window at its first report has been seen as it is: it does not come in
-// again. A frame first reported out of the window waits in its form's first state (`data-pic-wait`, out of sight) and
-// comes in when it reaches the window. What is watched is the box the frame stands in, not the frame: a form may move
-// or clip the frame while it waits (a print held lower, a window still shut), and the frame must come in as soon as its
-// place is in the window, whatever it looks like before.
+// again. A frame first reported out of the window waits in its form's first state (`data-pic-wait`) and comes in when it
+// reaches the window. Waiting only hides a frame (no form moves or clips it then), so the box watched is where the
+// frame stands, and it comes in as soon as any of it is in the window.
 let watcher: IntersectionObserver | undefined;
-/** the box watched → its frame, and when it began to be watched (a report from before that is not about it) */
-const watched = new WeakMap<Element, { el: HTMLElement; since: number }>();
+const watching = new WeakSet<Element>();
 const seen = new WeakSet<Element>();
 const waiting = new WeakSet<Element>();
 const ins = new WeakMap<Element, number>();
 
-const watch = () =>
-	(watcher ??= new IntersectionObserver((entries) => {
-		for (const e of entries) {
-			const w = watched.get(e.target);
-			if (!w || e.time < w.since) continue;
-			const el = w.el;
-			if (e.isIntersecting) el.dataset.picLive = '';
-			else delete el.dataset.picLive;
-			if (seen.has(el)) continue;
-			if (!e.isIntersecting) {
-				waiting.add(el);
-				el.dataset.picWait = '';
-				continue;
-			}
-			seen.add(el);
-			if (!waiting.has(el)) continue;
-			delete el.dataset.picWait;
-			el.dataset.picIn = '';
-			// the way in has played (each form's is under a second and a half); the frame is left as any other
-			ins.set(
-				el,
-				window.setTimeout(() => {
-					delete el.dataset.picIn;
-				}, 1800)
-			);
+const report = (entries: IntersectionObserverEntry[]) => {
+	for (const e of entries) {
+		const el = e.target as HTMLElement;
+		if (!watching.has(el)) continue;
+		if (e.isIntersecting) el.dataset.picLive = '';
+		else delete el.dataset.picLive;
+		if (seen.has(el)) continue;
+		if (!e.isIntersecting) {
+			waiting.add(el);
+			el.dataset.picWait = '';
+			continue;
 		}
-	}));
+		seen.add(el);
+		if (!waiting.has(el)) continue;
+		delete el.dataset.picWait;
+		el.dataset.picIn = '';
+		// the way in has played (each form's is under a second and a half); the frame is left as any other
+		ins.set(
+			el,
+			window.setTimeout(() => {
+				delete el.dataset.picIn;
+			}, 1800)
+		);
+	}
+};
+
+const watch = () => (watcher ??= new IntersectionObserver(report));
 
 /** The attachment of a frame: watched while a form is shown, and left alone otherwise. */
 export const frame = (el: HTMLElement) => {
 	if (!picOf()) return;
 	const w = watch();
-	const box = el.parentElement ?? el;
-	watched.set(box, { el, since: performance.now() });
-	w.observe(box);
+	watching.add(el);
+	w.observe(el);
 	return () => {
-		w.unobserve(box);
-		watched.delete(box);
+		// reports already queued: this frame's are dropped (it may be watched again at once), the others' are read now
+		const rest = w.takeRecords().filter((e) => e.target !== el);
+		w.unobserve(el);
+		watching.delete(el);
 		clearTimeout(ins.get(el));
 		seen.delete(el);
 		waiting.delete(el);
 		delete el.dataset.picLive;
 		delete el.dataset.picWait;
 		delete el.dataset.picIn;
+		report(rest);
 	};
 };
