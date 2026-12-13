@@ -212,6 +212,9 @@
 				io.disconnect();
 				ro.disconnect();
 				mo.disconnect();
+				// with no run to measure the head again, the still keeps its CSS crop (it stands where the
+				// place's media could not be had)
+				place();
 				document.fonts?.removeEventListener('loadingdone', size);
 				unwatch();
 				ctl.abort();
