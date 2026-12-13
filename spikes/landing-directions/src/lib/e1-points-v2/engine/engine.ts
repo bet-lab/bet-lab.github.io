@@ -39,7 +39,7 @@ type Film = { video: HTMLVideoElement; tex: WebGLTexture; at: number };
 /** rows: how many rows of dots the place was built with (the grain decides; never more than the plate has);
  * idle: how long no view has asked for it, counted from the first frame that does not (-1 while one does, and
  * before the first unasked frame has been drawn) */
-type Loaded = { def: Place; plate: Plate; rows: number; cloud: CloudGPU; flow: FlowGPU; film?: Film; clock: number; idle: number };
+type Loaded = { def: Place; plate: Plate; rows: number; cloud: CloudGPU; flow: FlowGPU; depth?: number; film?: Film; clock: number; idle: number };
 
 /**
  * A film that plays off the page, muted, round and round; null if it cannot play here. The films are H.264
@@ -245,6 +245,11 @@ export class Points {
 		for (const p of this.loaded.values()) if (p.film && !p.film.video.paused) p.film.video.pause();
 	}
 
+	/** How far off the part of a loaded place that has to stay whole in view lies (FlowData `depth`), if it has one. */
+	depthOf(id: TopicId): number | undefined {
+		return this.loaded.get(id)?.depth;
+	}
+
 	plateOf(id: TopicId): Plate {
 		const def = placeOf(id);
 		return this.phone && def.tall ? def.tall : def.plate;
@@ -319,6 +324,7 @@ export class Points {
 					rows,
 					cloud: this.glx.uploadCloud(cloud),
 					flow: this.glx.uploadFlow(flow),
+					depth: flow.depth,
 					film: video ? { video, tex: this.glx.makeFilm(), at: -1 } : undefined,
 					clock: 0,
 					idle: -1

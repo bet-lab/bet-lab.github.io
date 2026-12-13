@@ -136,10 +136,10 @@ export const elements: BoardElement[] = [
 	{
 		study: 'e1-points-v2',
 		n: 2,
-		title: '한계선 안으로 모이는 분포',
-		what: '창에서 떨어진 표본이 바닥선 위에 세로 점선을 넘나드는 넓은 분포로 쌓였다가, 선 안쪽의 좁고 높은 분포로 모인다. 스크롤.',
+		title: '지붕 위로 퍼지는 예측',
+		what: '창에서 올라온 점이 지붕 위에 과거의 선을 그리며 지금에 닿고, 그 끝에서 곧바로 미래의 갈래가 오른쪽으로 퍼진다. 가운데는 밝고 바깥으로 갈수록 옅다. 스크롤.',
 		role: 'figure',
-		device: ['dots', 'lines'],
+		device: ['dots', 'chart'],
 		topic: 'uncertainty',
 		at: 1.2,
 		span: [0.5, 1.5],

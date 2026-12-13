@@ -10,21 +10,34 @@
 	import { navigating, page } from '$app/state';
 	import { t } from '#lib/site/copy.js';
 	import { addressOf, carry, depart, forget, lastMove, moved, read, setSite } from './context.js';
-	import { asked, keep } from './readings.svelte.js';
 	import Header from './Header.svelte';
 	import Footer from './Footer.svelte';
 
 	let { children }: { children: Snippet } = $props();
 
 	const at = $derived(read(page.url.pathname));
-	// The query is read in the browser: the pages are written out ahead of time, without one (an effect
-	// does not run while a page is written out). It follows the address however it changes, also on a
-	// way back the router takes without a navigation — after the page has come alive, not while it does:
-	// a picture's address that already differs then is not mended.
+	// The query the language links carry over (the head line's and the foot's). It is read in the browser:
+	// the pages are written out ahead of time, without one (an effect does not run while a page is written
+	// out), so the links have it once the page has come alive, and follow the address however it changes
+	// after that, also on a way back the router takes without a navigation. The key that once picked a way of
+	// the probability place (`prob`) picks nothing now, and is not carried on; the rest of the query is kept
+	// as it was written.
 	let search = $state('');
 	$effect(() => {
-		search = page.url.search;
-		asked.search = page.url.search;
+		const key = (part: string) => {
+			const k = part.split('=')[0].replace(/\+/g, ' ');
+			try {
+				return decodeURIComponent(k);
+			} catch {
+				return k;
+			}
+		};
+		const parts = page.url.search.slice(1).split('&');
+		if (!parts.some((part) => key(part) === 'prob')) search = page.url.search;
+		else {
+			const kept = parts.filter((part) => key(part) !== 'prob');
+			search = kept.length ? `?${kept.join('&')}` : '';
+		}
 	});
 	// The document follows the reader from one language to the other, and is handed back as it was
 	// on leaving the site.
@@ -45,9 +58,7 @@
 			return search;
 		},
 		to: (path = '', terms = {}) => {
-			const query = new URLSearchParams(keep());
-			for (const [k, v] of Object.entries(terms)) query.set(k, v);
-			const q = query.toString();
+			const q = new URLSearchParams(terms).toString();
 			return addressOf(at.lang, path) + (q ? `?${q}` : '');
 		}
 	});

@@ -14,14 +14,14 @@
 	import { MediaQuery } from 'svelte/reactivity';
 	import { t } from '#lib/site/copy.js';
 	import { topics } from '#lib/site/topics.js';
-	import { getSite, media, still, stillCrop, stillRect, stillSlack } from './context.js';
-	import { sceneOf, say } from './copy.js';
+	import { getSite, media, still, stillCrop, stillRect, stillSlack, stillY } from './context.js';
+	import { say } from './copy.js';
 	import Doors from './Doors.svelte';
+	import { clearing, CLEAR, linesOf } from './engine/clear.js';
 	import { DRAWN, frameOf, IDLE, Points, watchRatio, type View } from './engine/engine.js';
 	import type { Rect } from './engine/gl.js';
 	import { GRAIN } from './engine/grain.js';
 	import { placeOf, type Kind, type Pose } from './engine/places.js';
-	import { keep as ways } from './readings.svelte.js';
 
 	let { children }: { children?: Snippet } = $props();
 
@@ -43,8 +43,6 @@
 	const EARLY = 0.2;
 	/** how far the camera travels sideways between two places */
 	const PAN = 2.6;
-	/** how far (px) the first place's chart keeps from its words: beside a line, and over and under it */
-	const CLEAR: [number, number] = [24, 16];
 	/** where in a place's stretch its words come in (from, full), and by when its view has come from the
 	 *  photograph's into its own */
 	const WORDS: [number, number] = [0.24, 0.38], ARRIVE = 0.42;
@@ -263,86 +261,25 @@
 			const r = el.getBoundingClientRect();
 			return { x: r.left - o.left, y: r.top - o.top, w: r.width, h: r.height };
 		};
-		/** the words as they are laid out, a box for each line of each of their texts */
-		const linesOf = (el: HTMLElement, o: DOMRect): Rect[] => {
-			const out: Rect[] = [];
-			const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
-			const range = document.createRange();
-			for (let n = walk.nextNode(); n; n = walk.nextNode()) {
-				if (!n.textContent?.trim()) continue;
-				range.selectNodeContents(n);
-				for (const r of range.getClientRects()) if (r.width > 1 && r.height > 1) out.push({ x: r.left - o.left, y: r.top - o.top, w: r.width, h: r.height });
-			}
-			return out;
-		};
 		/** the view of a place a share u into its stretch (before it pans on to the next) */
 		const viewOf = (def: ReturnType<typeof placeOf>, u: number) => {
 			const k = clamp01(u / ARRIVE);
 			return mixPose(def.arrive, def.work[kind], k * k * (3 - 2 * k));
 		};
-		/** The first place's chart against its words, line by line (a place whose chart must keep clear of them).
-		 *  `nudge`: how far its view moves right — where the window is narrower than the view was made for, the chart
-		 *  (in the middle of it) comes over them — no further than the chart's far end stays in, the picture still
-		 *  reaches the left edge, and its still can follow. `drop`: where that is not enough (a tall window, or a low
-		 *  one), how far the view then comes down, so that the chart passes under the words — no further than its
-		 *  foot stays in. `recede`, `far`: where neither is enough (a window too low for the chart), how much further
-		 *  the picture draws back (below). `from`: where in its stretch the words come in — once the chart, on its
-		 *  way into place, keeps clear of them by half as much as it will in place, wherever they are in their rise
-		 *  (in `block` the view comes down through their lines). */
+		/** The first place's chart against its words, line by line (clear.ts, which settles its view: a place whose
+		 *  chart must keep clear of them and stay whole in the window). The view moves right no further than its
+		 *  still can follow (`far` where it goes past that). `from`: where in its stretch the words come in — once
+		 *  the chart, on its way into place, keeps clear of them by half as much as it will in place, wherever they
+		 *  are in their rise. */
 		const clearOf = (o: DOMRect) => {
-			const def = placeOf(ids[0]), chart = def.clear, pose = def.work.wide;
+			const def = placeOf(ids[0]), chart = def.clear?.work, pose = def.work.wide;
 			if (!chart || kind !== 'wide') return { recede: 1, far: false, nudge: 0, drop: 0, from: WORDS[0] };
-			const plate = eng.plateOf(ids[0]);
 			// where the lines stand once the words have risen into place
 			const rise = words[0].style.transform;
 			words[0].style.transform = 'none';
 			const lines = linesOf(words[0], o);
 			words[0].style.transform = rise;
-			const photo = (p: Pose) => frameOf(def, plate, kind, full, p).photo;
-			/** in a view: the least distance from a line's end to the chart beside it — `low`: px the lines may stand
-			 *  below where they rest; `bx`, `by`: px any point of the chart may be, sideways and up or down, from where
-			 *  this view puts it */
-			const gap = (p: Pose, low = 0, bx = 0, by = 0) => {
-				const f = photo(p);
-				let g = Infinity;
-				for (const l of lines) {
-					const u = chart.left((l.y - CLEAR[1] - by - f.y) / f.h, (l.y + l.h + low + CLEAR[1] + by - f.y) / f.h);
-					if (u < Infinity) g = Math.min(g, f.x + u * f.w - bx - l.x - l.w);
-				}
-				return g;
-			};
-			const f = photo(pose), end = f.x + (pose.keep?.[1] ?? 1) * f.w;
-			let nudge = Math.max(0, Math.min(CLEAR[0] - gap(pose), full.w * 0.985 - end, -f.x, stillSlack(ids[0], full)));
-			// the least drop (2 px steps) that clears them, else the one that comes closest
-			const most = full.h - CLEAR[0] - (f.y + chart.base * f.h);
-			let drop = 0, best = -Infinity;
-			for (let d = 0; d <= most; d += 2) {
-				const g = gap({ ...pose, nudge, drop: d });
-				if (g > best) [best, drop] = [g, d];
-				if (g >= CLEAR[0]) break;
-			}
-			// a window too low for the chart: where that still leaves it over the words, or its top under the head
-			// line, the picture draws back further about the chart's upper left corner (as on a narrow window) by the
-			// least that lets it stand between the head line and 24 px above the bottom and keep clear of the words,
-			// moving right and down as far as that needs, past what the still's crop can follow (`far`: the still
-			// then moves and draws back with the dots; the picture's edges may show)
-			const topOf = (q: Rect) => q.y + (pose.keep?.[2] ?? 0) * q.h;
-			let recede = 1, far = false;
-			if (best < CLEAR[0] || topOf(photo({ ...pose, nudge, drop })) < headH) {
-				search: for (let b = 100; b >= 60; b--) {
-					const q = photo({ ...pose, back: b / 100 });
-					const lo = Math.max(0, Math.ceil(headH - topOf(q)));
-					const hi = full.h - CLEAR[0] - (q.y + chart.base * q.h);
-					const room = full.w * 0.985 - (q.x + (pose.keep?.[1] ?? 1) * q.w);
-					for (let d = lo; d <= hi; d += 2) {
-						const n = Math.max(0, CLEAR[0] - gap({ ...pose, back: b / 100, drop: d }));
-						if (n <= room) {
-							[recede, nudge, drop, far] = [b / 100, n, d, true];
-							break search;
-						}
-					}
-				}
-			}
+			const { photo, gap, back: recede, nudge, drop, far } = clearing(def, eng.plateOf(ids[0]), kind, full, pose, chart, lines, headH, [0, stillSlack(ids[0], full)]);
 			const settled = { ...pose, back: recede, nudge, drop };
 			const want = Math.min(CLEAR[0], gap(settled, RISE)) / 2;
 			/** the view a share u into the stretch */
@@ -377,9 +314,13 @@
 			eng.resize(w, h);
 			full = { x: 0, y: 0, w, h };
 			const o = pin.getBoundingClientRect();
+			// the words and the opening where they rest: the rise or the climb a frame may be giving them is left out
+			const moved = [...words, open], rises = moved.map((el) => el.style.transform);
+			for (const el of moved) el.style.transform = 'none';
 			wordRects = words.map((el) => within(el, o));
-			doorRects = pics.map((el) => within(el, o));
 			openRect = within(open, o);
+			moved.forEach((el, i) => (el.style.transform = rises[i]));
+			doorRects = pics.map((el) => within(el, o));
 			railY = within(rail, o).y;
 			headH = parseFloat(getComputedStyle(track).getPropertyValue('--head')) || 64;
 			({ recede, far, nudge, drop, from: from0 } = clearOf(o));
@@ -390,13 +331,19 @@
 			photo.style.width = `${f.w}px`;
 			photo.style.height = `${f.h}px`;
 		};
+		// the words are measured again when their boxes change (a text-only zoom), their text changes (the other
+		// language) or a font comes in later and moves the lines' ends, as well as when the stage does
 		const ro = new ResizeObserver(size);
 		ro.observe(pin);
+		for (const w of words) ro.observe(w);
+		const mo = new MutationObserver(size);
+		for (const w of words) mo.observe(w, { subtree: true, childList: true, characterData: true });
 		size();
 		const unwatch = watchRatio(size);
 		void document.fonts?.ready.then(() => {
 			if (!ctl.signal.aborted) size();
 		});
+		document.fonts?.addEventListener('loadingdone', size);
 
 		let seen = true;
 		const io = new IntersectionObserver(([e]) => (seen = e.isIntersecting), { rootMargin: '12% 0px' });
@@ -454,9 +401,9 @@
 			const q = qa < 0.0005 ? 0 : qa > 0.9995 ? 1 : qa;
 			const eq = q * q * (3 - 2 * q);
 
-			const openA = 1 - smooth(0.1, 0.32, p);
+			const openA = 1 - smooth(0.1, 0.32, p), climb = -p * 70;
 			show(open, openA);
-			open.style.transform = `translate3d(0, ${(-p * 70).toFixed(1)}px, 0)`;
+			open.style.transform = `translate3d(0, ${climb.toFixed(1)}px, 0)`;
 			// the photograph gives way to the first place's dots; while they have not come, to its still
 			show(photo, zero ? 1 - smooth(0.012, 0.11, p) : 1 - smooth(OPEN - MOVE, OPEN, p));
 
@@ -469,7 +416,8 @@
 				// the first place's words may wait for its chart to clear them (clearOf)
 				const w0 = i === 0 ? from0 : WORDS[0], w1 = Math.max(WORDS[1], w0 + 0.1);
 				const wa = smooth(w0, w1, u) * (i === N - 1 ? 1 - smooth(0, 0.35, cover) : 1 - smooth(0.9, 1.02, u));
-				show(words[i], wa * clear(wordRects[i]?.y ?? full.h), RISE);
+				const shown = wa * clear(wordRects[i]?.y ?? full.h);
+				show(words[i], shown, RISE);
 				if (into <= 0 || out >= 1) continue;
 				const pose = viewOf(def, u);
 				pose.cam[0] += PAN * (smooth(0, 1, out) - (1 - smooth(0, 1, into)));
@@ -486,7 +434,8 @@
 					alpha: (i === 0 ? 1 : smooth(0.22, 0.8, into)) * (1 - smooth(0.2, 0.78, out)),
 					work: smooth(0.08, 0.3, u),
 					floor: moving || fresh[ids[i]] ? clamp01(u) * def.fill : 0,
-					text: i === 0 && openA > 0.01 ? openRect : wa > 0.01 ? wordRects[i] : null,
+					// the boxes are measured where the texts rest: the ground under them moves with them
+					text: i === 0 && openA > 0.01 ? { ...openRect, y: openRect.y + climb } : wa > 0.01 && wordRects[i] ? { ...wordRects[i], y: wordRects[i].y + (1 - shown) * RISE } : null,
 					textA: i === 0 && openA > 0.01 ? openA * 0.8 : wa,
 					nav: headH + gone
 				};
@@ -546,7 +495,8 @@
 				const door = v.kind === 'door' && (i < N - 1 || eq > 0.5);
 				const src = still(ids[i], door ? 'door' : small ? 'tall' : 'wide');
 				if (el.getAttribute('src') !== src) el.src = src;
-				// a wide still is cropped where its way says (else about its middle), and comes down as its view does;
+				// a wide still that holds a chart is cropped to keep it (context.ts `stillCrop`; any other about its
+				// middle), and comes down as its view does;
 				// where the first place's view goes further than its crop can follow (clearOf `far`), the still draws
 				// back about the same corner as the dots and moves with them — drawn uncut (the stage hides what falls
 				// outside), so that a part the crop would leave out, above a low window, comes in with it
@@ -578,6 +528,8 @@
 			cancelAnimationFrame(raf);
 			io.disconnect();
 			ro.disconnect();
+			mo.disconnect();
+			document.fonts?.removeEventListener('loadingdone', size);
 			unwatch();
 			ctl.abort();
 			canvas.removeEventListener('webglcontextlost', onLost);
@@ -612,9 +564,11 @@
 		{#each topics as topic (topic.id)}
 			<section class="p-place">
 				<!-- its size is known before it loads, so the page has its final shape from the start -->
+				<!-- cut, where the frame is low, about where the place's subject is (a chart near the still's top) -->
 				<img
 					src={still(topic.id, phone ? 'tall' : 'wide')}
-					alt={sceneOf(topic.id, lang)}
+					style:object-position={stillY(topic.id)}
+					alt={say.scenes[topic.id][lang]}
 					width={phone ? 780 : 1920}
 					height={phone ? 1486 : 1056}
 					loading="lazy"
@@ -630,8 +584,8 @@
 	<div data-e1v2-rest>{@render children?.()}</div>
 	{@render list()}
 {:else}
-	<!-- a new reading of a place (the address) builds the stage anew: its dots, views and stills together -->
-	{#key `${phone} ${ways()}`}
+	<!-- a window that crosses between wide and phone builds the stage anew: its dots, views and stills together -->
+	{#key phone}
 		<div class="track" class:e1v2-ends={!phone} class:phone style:--len={LEN} style:--tail={TAIL} {@attach run}>
 			<div class="pin">
 				<picture>
@@ -660,7 +614,7 @@
 						<li>
 							<a href={site.to(`research/${topic.slug}/`)}>
 								<span class="pic" data-e1v2-pic>
-									<img src={still(topic.id, 'door')} alt={sceneOf(topic.id, lang)} width="600" height="750" loading="lazy" decoding="async" />
+									<img src={still(topic.id, 'door')} alt={say.scenes[topic.id][lang]} width="600" height="750" loading="lazy" decoding="async" />
 								</span>
 								<span class="txt">
 									<strong lang="en">{topic.name}</strong>

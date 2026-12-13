@@ -4,9 +4,11 @@
 	// the dots are ready, and stays where they cannot be drawn or motion is not wanted.
 	import type { Attachment } from 'svelte/attachments';
 	import type { Topic } from '#lib/site/topics.js';
-	import { cropOf, getSite, media, still, WIDE } from './context.js';
-	import { sceneOf } from './copy.js';
-	import { Points, watchRatio } from './engine/engine.js';
+	import { getSite, media, spanOf, still, WIDE } from './context.js';
+	import { say } from './copy.js';
+	import { clearing, CLEAR, linesOf, REACH } from './engine/clear.js';
+	import { LENS_K } from './engine/cloud.js';
+	import { frameOf, Points, watchRatio } from './engine/engine.js';
 	import { GRAIN } from './engine/grain.js';
 	import { placeOf, type Pose } from './engine/places.js';
 
@@ -14,18 +16,31 @@
 
 	const site = getSite();
 	const lang = $derived(site.lang);
-	// how the wide still is cropped (the CSS below does it for the box's size)
-	const crop = $derived(cropOf(topic.id, true));
-	const at = $derived(crop && 'at' in crop ? crop.at : undefined);
-	const span = $derived(crop && 'span' in crop ? crop.span : undefined);
+	// where the wide still's chart lies, if it holds one: the CSS below crops it for the box's size
+	const span = $derived(spanOf(topic.id, true));
+	/** how far the pointer moves the camera (world units for each unit of its offset from the middle, -0.5…0.5):
+	 *  sideways, and up or down */
+	const MOVE = [0.05, 0.012] as const;
 
 	const scene: Attachment<HTMLElement> = (hero) => {
 		const less = matchMedia('(prefers-reduced-motion: reduce)');
 		let stop: (() => void) | undefined;
+		const poster = hero.querySelector<HTMLElement>('.poster img')!;
+		/** the still where the dots' view puts the plate (`box`), or cropped by its CSS (none) */
+		const place = (box?: { x: number; y: number; w: number; h: number }) => {
+			poster.style.left = box ? `${box.x.toFixed(1)}px` : '';
+			poster.style.top = box ? `${box.y.toFixed(1)}px` : '';
+			poster.style.width = box ? `${box.w.toFixed(1)}px` : '';
+			poster.style.height = box ? `${box.h.toFixed(1)}px` : '';
+			// drawn whole, it is wider than the head and has the still's own shape
+			poster.style.maxWidth = box ? 'none' : '';
+			poster.style.objectPosition = box ? '50% 50%' : '';
+		};
 		const begin = () => {
 			stop?.();
 			stop = undefined;
 			hero.classList.remove('live');
+			place();
 			if (less.matches) return;
 			// An engine that has gone leaves its canvas with a context that stays lost, so each start
 			// draws on a new one.
@@ -43,16 +58,33 @@
 				return;
 			}
 			const ctl = new AbortController();
-			let ready = false, since = 0;
+			// since: s the dots have been drawn; shown: when (the page's clock, ms) the canvas began to fade in over the
+			// still — its CSS fade runs on that clock too
+			let ready = false, since = 0, shown = -1;
 			eng.load(topic.id, ctl.signal).then(
-				() => (ready = true),
+				() => {
+					ready = true;
+					// the chart's depth is known now: how far the pointer may move it (below)
+					size();
+				},
 				() => {
 					// the place's media could not be had: the still stays, and this run lets go of its
 					// loop and its drawing surface (a run that has been stopped already is left alone)
 					if (!ctl.signal.aborted) stop?.();
 				}
 			);
+			const at = def.head?.[kind] ?? def.work[kind];
 			let text = { x: 0, y: 0, w: 0, h: 0 }, headH = 64;
+			// a chart beside the words keeps clear of their lines and stays whole in the window (clear.ts) — the
+			// still is cropped on its own (below), so the view moves as far as that needs either way
+			let settled: Pick<Pose, 'back' | 'nudge' | 'drop'> = {};
+			// the drawing surface has been taken away: the still stands alone, in its CSS crop, until it comes back
+			// (and the run starts over)
+			let bare = false;
+			// how far the pointer may move the camera (as its offset from the middle, -0.5…0.5, below): left and right,
+			// and up or down either way. The chart moves with it, and is held where its far end stays in the window
+			// and the words stay clear of it
+			let sway: [number, number, number] = [-0.5, 0.5, 0.5];
 			const size = () => {
 				const w = hero.clientWidth, h = hero.clientHeight;
 				if (!w || !h) return;
@@ -60,14 +92,69 @@
 				const o = hero.getBoundingClientRect(), r = words.getBoundingClientRect();
 				text = { x: r.left - o.left, y: r.top - o.top, w: r.width, h: r.height };
 				headH = parseFloat(getComputedStyle(hero).getPropertyValue('--head')) || 64;
+				const chart = def.clear?.head;
+				sway = [-0.5, 0.5, 0.5];
+				if (chart && kind === 'wide') {
+					const plate = eng.plateOf(topic.id);
+					const { photo, gap, back, nudge, drop, far } = clearing(def, plate, kind, { x: 0, y: 0, w, h }, at, chart, linesOf(words, o), headH, [Infinity, Infinity]);
+					settled = { back, nudge, drop };
+					// where the view draws back further (`far`), the still — the head's view in a frame of 1440 × 792,
+					// as it was taken — is drawn whole where the dots put the plate once they are ready to come, so that
+					// the two stay together as one gives way to the other (the head clips what falls outside). Until then,
+					// and anywhere else, its CSS crop stands: it covers the head, which the plate it holds would not
+					// where the dots draw back
+					if (far && ready && !bare) {
+						const q = photo({ ...at, ...settled }), c = frameOf(def, plate, kind, { x: 0, y: 0, w: 1440, h: 792 }, at).photo, k = q.w / c.w;
+						place({ x: q.x - c.x * k, y: q.y - c.y * k, w: 1440 * k, h: 792 * k });
+					} else place();
+					// the camera moved by c (world units) moves a point z off it by f·c/z px (the dots' lens, f the
+					// photograph's height ÷ LENS_K): the chart by kx px sideways and ky px up or down for each unit
+					// of the pointer's offset
+					const z = eng.depthOf(topic.id);
+					if (z) {
+						const pose = { ...at, ...settled }, q = photo(pose), px = q.h / LENS_K / (z - at.cam[2]);
+						const kx = px * MOVE[0], ky = px * MOVE[1];
+						// what the chart keeps from the words settled (24 px, or less if it had less) it keeps: up or
+						// down as far as the band of each line, widened by that much, still leaves it (the gap only
+						// shrinks as the band widens: the largest such move, found by halves)
+						const want = Math.min(CLEAR[0], gap(pose));
+						let v = ky * 0.5;
+						if (!(gap(pose, 0, 0, v) >= want)) {
+							let lo = 0;
+							for (let i = 0; i < 12; i++) {
+								const m = (lo + v) / 2;
+								if (gap(pose, 0, 0, m) >= want) lo = m;
+								else v = m;
+							}
+							v = lo;
+						}
+						// right (the pointer to the left) as far as the far end's dots stay inside the window (the dots
+						// that run along the futures are about twice the past's, whose reach is REACH); left as far as
+						// the words, with the chart up or down that much, still leave it the same, and the past's first
+						// dot, where it is in the window, stays in (where it starts off the left edge already, a narrow
+						// head's form, it is not held for that)
+						const right = w - 2 * REACH - (q.x + (at.keep?.[1] ?? 1) * q.w);
+						const start = q.x + (at.keep?.[0] ?? 0) * q.w;
+						const left = Math.min(gap(pose, 0, 0, v) - want, start >= 0 ? start - 2 * REACH : Infinity);
+						sway = [-Math.min(0.5, Math.max(0, right) / kx), Math.min(0.5, Math.max(0, left) / kx), Math.min(0.5, v / ky)];
+					}
+				}
 			};
+			// the words are measured again when they change (the other language) or are laid out anew (a font
+			// that has come in), as well as when the head does
 			const ro = new ResizeObserver(size);
 			ro.observe(hero);
+			ro.observe(words);
+			const mo = new MutationObserver(size);
+			mo.observe(words, { subtree: true, childList: true, characterData: true });
 			size();
 			const unwatch = watchRatio(size);
 			void document.fonts?.ready.then(() => {
 				if (!ctl.signal.aborted) size();
 			});
+			// a font that comes in later (the other language's, after a switch) may move the lines' ends without
+			// changing the words' box
+			document.fonts?.addEventListener('loadingdone', size);
 			let seen = true;
 			const io = new IntersectionObserver(([e]) => (seen = e.isIntersecting));
 			io.observe(hero);
@@ -86,6 +173,8 @@
 			const onLost = (e: Event) => {
 				e.preventDefault();
 				lost = true;
+				bare = true;
+				place();
 				cancelAnimationFrame(raf);
 				eng.hold();
 				hero.classList.remove('live');
@@ -104,11 +193,15 @@
 				since += dt;
 				cx += (mx - cx) * (1 - Math.exp(-dt * 3));
 				cy += (my - cy) * (1 - Math.exp(-dt * 3));
-				const w = def.head?.[kind] ?? def.work[kind];
 				// the head line stays at the top of the window while the picture leaves under it: the dots
 				// dim where the line is now
 				const gone = Math.max(0, -hero.getBoundingClientRect().top);
-				const pose: Pose = { ...w, cam: [w.cam[0] + cx * 0.05, w.cam[1] - cy * 0.012, w.cam[2]] };
+				// the pointer's pull comes in (over 0.6 s) only once the dots have come over the still — the canvas
+				// fades in over 0.7 s from when it is shown — so that the two stand together while one gives way to
+				// the other
+				const pull = shown < 0 ? 0 : Math.min(1, Math.max(0, (now - shown - 700) / 600));
+				const sx = pull * Math.min(sway[1], Math.max(sway[0], cx)), sy = pull * Math.min(sway[2], Math.max(-sway[2], cy));
+				const pose: Pose = { ...at, ...settled, cam: [at.cam[0] + sx * MOVE[0], at.cam[1] - sy * MOVE[1], at.cam[2]] };
 				eng.render(
 					[
 						{
@@ -128,7 +221,10 @@
 					],
 					dt
 				);
-				if (since > 0.05) hero.classList.add('live');
+				if (since > 0.05 && shown < 0) {
+					shown = now;
+					hero.classList.add('live');
+				}
 			};
 			raf = requestAnimationFrame(frame);
 			stop = () => {
@@ -136,6 +232,11 @@
 				cancelAnimationFrame(raf);
 				io.disconnect();
 				ro.disconnect();
+				mo.disconnect();
+				// with no run to measure the head again, the still keeps its CSS crop (it stands where the
+				// place's media could not be had)
+				place();
+				document.fonts?.removeEventListener('loadingdone', size);
 				unwatch();
 				ctl.abort();
 				hero.removeEventListener('pointermove', onMove);
@@ -160,7 +261,7 @@
 <section class="hero" data-e1v2-under data-e1v2-hero {@attach scene}>
 	<picture class="poster">
 		<source media="(max-width: 700px)" srcset={still(topic.id, 'tall', true)} />
-		<img src={still(topic.id, 'wide', true)} alt={sceneOf(topic.id, lang)} class:span={!!span} style:--at={at === undefined ? undefined : `${at}%`} style:--from={span?.[0]} style:--to={span?.[1]} style:--wide={WIDE} fetchpriority="high" decoding="async" />
+		<img src={still(topic.id, 'wide', true)} alt={say.scenes[topic.id][lang]} class:span={!!span} style:--from={span?.[0]} style:--to={span?.[1]} style:--wide={WIDE} fetchpriority="high" decoding="async" />
 	</picture>
 	<canvas aria-hidden="true"></canvas>
 	<div class="words {topic.id}">
@@ -193,18 +294,12 @@
 	.poster img {
 		object-fit: cover;
 	}
-	/* a wide still is cropped where its way says (readings.svelte.ts `crop`; the middle unless told). The width test
-	   is the exact opposite of the <picture> source's, so only the wide still moves (a phone has its tall still), and
-	   the box's own size decides, as on the landing's stand (context.ts `stillCrop`, the same sums): `at` holds in a
-	   landscape box; a chart's `span` is kept whole where the box allows, else its far end, in a box of any shape —
-	   the still drawn as cover draws it (as wide as the box, or as tall, whichever is more), moved from its middle
-	   only as far as that needs */
+	/* a wide still that holds a chart is cropped to keep it (context.ts `spanOf`; any other keeps its middle). The
+	   width test is the exact opposite of the <picture> source's, so only the wide still moves (a phone has its tall
+	   still), and the box's own size decides, as on the landing's stand (context.ts `stillCrop`, the same sums): the
+	   chart is kept whole where the box allows, else its far end, in a box of any shape — the still drawn as cover
+	   draws it (as wide as the box, or as tall, whichever is more), moved from its middle only as far as that needs */
 	@media not all and (max-width: 700px) {
-		@container (min-aspect-ratio: 1/1) {
-			.poster img {
-				object-position: var(--at, 50%) 50%;
-			}
-		}
 		/* without container units (Safari before 16) the chart's far end is still kept: at that share the still's
 		   point at the far end of the chart never passes the box's right edge */
 		.poster img.span {
