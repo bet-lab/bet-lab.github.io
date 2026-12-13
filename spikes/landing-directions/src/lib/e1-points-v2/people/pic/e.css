@@ -4,13 +4,14 @@
    the print straightens and lifts. Coming into the window: it is laid down at a wider angle and settles. */
 :root[data-pics='e'] [data-frame] {
 	--tilt: -1.6deg;
-	/* the margins, in parts of the card's width (cqw: the card is its own container) or, on the small ones, in px; the
-	   picture is laid in them out of the flow, so the card's height is its ratio alone in every engine */
-	--mt: 6cqw;
-	--ms: 6cqw;
-	--mb: 15cqw;
+	/* the margins, as shares of the card (at the top and the foot of its height, at the sides of its width: every frame
+	   stands 4:5, so 4.8% of the height is 6% of the width; no container units, which Safari before 16 lacks) or, on the
+	   small ones, in px; the picture is laid in them out of the flow, so the card's height is its ratio alone in every
+	   engine */
+	--mt: 4.8%;
+	--ms: 6%;
+	--mb: 12%;
 	position: relative;
-	container-type: inline-size;
 	overflow: visible;
 	border-radius: 3px;
 	background: linear-gradient(180deg, #243142, #1c2734);
@@ -40,9 +41,9 @@
 }
 :root[data-pics='e'] [data-frame='head'] {
 	--tilt: -1.3deg;
-	--mt: 5cqw;
-	--ms: 5cqw;
-	--mb: 13cqw;
+	--mt: 4%;
+	--ms: 5%;
+	--mb: 10.4%;
 }
 :root[data-pics='e'] [data-frame='next'] {
 	--tilt: calc(-2deg + var(--k) * 3.6deg);

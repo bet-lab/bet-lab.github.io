@@ -35,25 +35,30 @@
 	border-radius: 14px;
 	background: linear-gradient(180deg, rgb(235 230 220 / 0.09), rgb(235 230 220 / 0.02) 72%), #101b28;
 	box-shadow: none;
-	/* the middle, whole; the dots, fainter towards the corners; the two laid together */
-	mask-image:
-		radial-gradient(ellipse 50% 50% at 50% 44%, rgb(0 0 0 / var(--pic-mid)) var(--pic-core), transparent calc(var(--pic-core) + 22%)),
-		radial-gradient(ellipse 50% 50% at 50% 44%, #000 50%, rgb(0 0 0 / var(--pic-edge)) 118%),
-		radial-gradient(circle at 50% 50%, #000 calc(var(--pic-dot) - 0.45px), transparent var(--pic-dot));
-	mask-size:
-		100% 100%,
-		100% 100%,
-		var(--pitch) var(--pitch);
-	mask-position:
-		0 0,
-		0 0,
-		50% 40%;
-	mask-repeat: no-repeat, no-repeat, repeat;
-	mask-composite: add, intersect, add;
 	transition:
 		--pic-dot 0.55s var(--ease),
 		--pic-core 0.7s var(--ease),
 		--pic-edge 0.7s var(--ease);
+}
+/* the middle, whole; the dots, fainter towards the corners; the two laid together (where the masks can be laid
+   together so: without it the frame is a plain rounded one) */
+@supports (mask-composite: intersect) {
+	:root[data-pics='c'] [data-frame] {
+		mask-image:
+			radial-gradient(ellipse 50% 50% at 50% 44%, rgb(0 0 0 / var(--pic-mid)) var(--pic-core), transparent calc(var(--pic-core) + 22%)),
+			radial-gradient(ellipse 50% 50% at 50% 44%, #000 50%, rgb(0 0 0 / var(--pic-edge)) 118%),
+			radial-gradient(circle at 50% 50%, #000 calc(var(--pic-dot) - 0.45px), transparent var(--pic-dot));
+		mask-size:
+			100% 100%,
+			100% 100%,
+			var(--pitch) var(--pitch);
+		mask-position:
+			0 0,
+			0 0,
+			50% 40%;
+		mask-repeat: no-repeat, no-repeat, repeat;
+		mask-composite: add, intersect, add;
+	}
 }
 :root[data-pics='c'] [data-frame='head'] {
 	--pitch: 4.5px;
@@ -100,8 +105,10 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-	/* waiting is out of sight whatever points at the card or reaches it by keyboard */
+	/* waiting is out of sight whatever points at the card or reaches it by keyboard (the mask drawn empty, and the frame
+	   hidden besides, as where the masks are not laid together) */
 	:root[data-pics='c'] [data-frame][data-pic-wait] {
+		opacity: 0;
 		--pic-dot: 0px !important;
 		--pic-core: 0% !important;
 		--pic-mid: 0 !important;

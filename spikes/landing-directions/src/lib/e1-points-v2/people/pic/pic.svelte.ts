@@ -300,7 +300,7 @@ const coveredBy = (d: Drawn, part: DOMRectReadOnly | null, at: DOMRectReadOnly) 
  * seen for the first time); `rests`, so it will also when its way in has played (its keyframes rest — resting a way in
  * that has turned or sized the frame to lie under the panel would keep it there, though its place shows past it). */
 const underOf = (el: HTMLElement, box: Element, part: DOMRectReadOnly, bounds: DOMRectReadOnly, at: DOMRectReadOnly) => {
-	// clear of the panel: shown as the watcher saw it
+	// clear of the panel: shown as it is
 	if (!crosses(part, at)) return clear;
 	const [now, rest] = drawnOf(el, box, bounds);
 	const hid = coveredBy(now, part, at);
@@ -396,18 +396,23 @@ const lookNow = () => {
 	looking = 0;
 	if (!panel || over) return;
 	const at = panel.getBoundingClientRect();
-	const came: HTMLElement[] = [];
-	let again = false;
+	// every frame is read first and marked after (a mark changes the page's style, which a read after it would work out
+	// again), all against the panel and the style of the same moment
+	const read: { el: HTMLElement; bounds: DOMRectReadOnly; rests: boolean; shows: boolean }[] = [];
 	for (const [el, box] of watching) {
 		if (el.dataset.picLive === undefined) continue;
 		const bounds = box.getBoundingClientRect();
 		const part = partOf(bounds);
 		const u = part ? underOf(el, box, part, bounds, at) : clear;
-		hide(el, u.rests);
-		if (part && !u.hid && !seen.has(el) && see(el)) came.push(el);
-		if (!again && el.dataset.picHid === undefined && near(bounds, at) && reshaping(el)) again = true;
+		read.push({ el, bounds, rests: u.rests, shows: part !== null && !u.hid });
+	}
+	const came: HTMLElement[] = [];
+	for (const { el, rests, shows } of read) {
+		hide(el, rests);
+		if (shows && !seen.has(el) && see(el)) came.push(el);
 	}
 	for (const el of came) settle(el);
+	const again = read.some(({ el, bounds }) => el.dataset.picHid === undefined && near(bounds, at) && reshaping(el));
 	if (again || changing()) look();
 };
 const look = () => {
@@ -453,28 +458,30 @@ const turnOver = () => {
 
 const report = (entries: IntersectionObserverEntry[]) => {
 	const came: HTMLElement[] = [];
-	const at = contactIn()?.getBoundingClientRect();
+	// While Contact's panel is open, a frame that shows is seen on the next frame (lookNow), where it stands then against
+	// the panel: a report says where it stood when it was made, and the page may have moved since.
+	const contact = contactIn() !== null;
 	for (const e of entries) {
 		const el = frames.get(e.target);
 		if (!el || watching.get(el) !== e.target) continue;
 		const now = shows(e);
 		if (now) el.dataset.picLive = '';
-		else delete el.dataset.picLive;
-		const u = now && at !== undefined ? underOf(el, e.target, e.intersectionRect, e.boundingClientRect, at) : clear;
-		hide(el, u.rests);
+		else {
+			delete el.dataset.picLive;
+			hide(el, false);
+		}
 		if (seen.has(el)) continue;
 		if (!now) {
 			waiting.add(el);
 			el.dataset.picWait = '';
 			continue;
 		}
-		if (covered() || u.hid) continue;
+		if (covered() || contact) continue;
 		if (see(el)) came.push(el);
 	}
 	// the ways in are read when every frame of the report is marked: the page's style is worked out once for them all
 	for (const el of came) settle(el);
-	// under Contact's panel, what the report set going is followed (a way in begun by it, a breath come into the window)
-	if (panel) look();
+	if (contact) look();
 };
 
 const make = (one: Element) => {
