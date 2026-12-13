@@ -59,6 +59,8 @@ const SMALL_REDRAWN = ['e'];
 // thirteenth command. Every other number has to match the normal cut like any other letter's.
 /** How far the redrawn stroke of the small cut leaves the normal cut, in gaps (the brand's e: 1.18 at most). */
 const OPENS_AT_MOST = 1.25;
+/** ...and at least this much of it (0.27 at the least, the path data's own). */
+const OPENS_AT_LEAST = 0.2;
 const SMALL_MOVES = { e: [34, 56] };
 // Letters the font holds at more weights than the four masters, said here too. Since e1b28dd the
 // e is drawn at every weight the font has a state for (S 32, 40 … 80): its curled lower stroke
@@ -208,6 +210,8 @@ for (const g of glyphs) {
 				// (1.18 times the gap at most; the path data's own redraw at every weight and size).
 				const opened = Math.max(...nums.map((v, i) => (i >= lo && i <= hi ? Math.abs(v - (g.at[k][i + 1] + (i % 2 ? 0 : shift))) : 0)));
 				const allowed = (shift * 2) * OPENS_AT_MOST + 0.05;
+				// ...and it does open: a redrawn stroke put back to the normal cut is a different small cut
+				if (shift && !(opened >= shift * 2 * OPENS_AT_LEAST)) fail(`${g.ch} at S ${S}, opsz ${opsz} opens its redrawn stroke by only ${opened.toFixed(2)} units where the gap is ${(shift * 2).toFixed(2)}`);
 				if (!(opened <= allowed)) fail(`${g.ch} at S ${S}, opsz ${opsz} opens its redrawn stroke by ${opened.toFixed(2)} units where the gap of ${(shift * 2).toFixed(2)} allows ${allowed.toFixed(2)}`);
 			} else if (!(off <= 0.05)) fail(`${g.ch} at S ${S} is ${off.toFixed(2)} units from the same letter in the small cut (opsz ${opsz})`);
 		});
@@ -380,11 +384,28 @@ const readFile = (d) => {
 	for (const [, c, rest] of d.matchAll(/([MmLlHhVvCcSsQqTtAaZz])([^MmLlHhVvCcSsQqTtAaZz]*)/g)) {
 		const step = FILE_ARITY[c];
 		if (step === undefined) fail(`the logo file uses a path command this does not read: ${c}`);
-		const NUMBER = /[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?/g;
-		// numbers with white space or one comma between them, as the path grammar has it; no empty slot
-		// (white space is the path grammar's: space, tab, line breaks, form feed — not a no-break space)
-		if (!/^[ \t\n\r\f]*(?:#(?:[ \t\n\r\f]*,[ \t\n\r\f]*|[ \t\n\r\f]*))*$/.test(rest.replace(NUMBER, '#')) || /,[ \t\n\r\f]*$/.test(rest)) fail(`the logo file has something in a path that is not numbers: ${c}${rest.slice(0, 40)}`);
-		const n = (rest.match(NUMBER) ?? []).map(Number);
+		// Numbers the way the path grammar has them: white space (space, tab, line break) or one comma
+		// between them, nothing else and no empty slot, read one at a time from the start.
+		const NUMBER = /[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?/y;
+		const n = [];
+		let at = 0;
+		const skip = () => {
+			while (at < rest.length && ' \t\n\r'.includes(rest[at])) at++;
+		};
+		skip();
+		while (at < rest.length) {
+			NUMBER.lastIndex = at;
+			const m = NUMBER.exec(rest);
+			if (!m) fail(`the logo file has something in a path that is not a number: ${c}${rest.slice(Math.max(0, at - 10), at + 10)}`);
+			n.push(Number(m[0]));
+			at = NUMBER.lastIndex;
+			skip();
+			if (rest[at] === ',') {
+				at++;
+				skip();
+				if (at >= rest.length) fail(`the logo file has a comma with nothing after it: ${c}${rest.slice(-20)}`);
+			}
+		}
 		if (n.some((v) => !Number.isFinite(v)) || (step ? n.length % step || !n.length : n.length)) fail(`the logo file has a malformed ${c}`);
 		if (!step) commands.push([c, []]);
 		// a command letter may be followed by several sets of numbers; after an M the rest are lines

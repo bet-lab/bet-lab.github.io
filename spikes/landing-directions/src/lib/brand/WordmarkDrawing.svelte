@@ -129,10 +129,11 @@
 		height: calc((1 - var(--off)) * var(--tall, 1em));
 		width: auto;
 		fill: currentColor;
-		/* the e reaches under the box (wordmark.below), outside the viewBox: that much shows,
-		   and nothing else outside the box does */
+		/* the e reaches under the box (wordmark.below), outside the viewBox: that much shows (and a
+		   pixel more, since a clip is not smoothed along its edge and would bite the e's soft last
+		   row), and nothing else outside the box does */
 		overflow: visible;
-		clip-path: inset(0 0 calc(-100% * var(--below)) 0);
+		clip-path: inset(0 0 calc(-100% * var(--below) - 1px) 0);
 	}
 	/* A standard size is its own height. :where() keeps these below any rule of the place, so a
 	   place's own `height` always wins. The lengths ride on the element (`heights`). */
