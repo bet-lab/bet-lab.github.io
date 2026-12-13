@@ -120,14 +120,15 @@ const make = (one: Element) => {
 	return new IntersectionObserver(report, { rootMargin: `${-under}px 0px 0px`, threshold: [0, 1e-6] });
 };
 
-/** After a resize: if the head line changed height, the frames are watched again under the new one. */
+/** After a resize: if the head line changed height, the frames are watched again under the new one. Reports already
+ * queued were measured under the old line: they are dropped, and the new watcher's first reports say where every frame
+ * is now. */
 const refit = () => {
 	const one = watching.keys().next().value;
 	if (!watcher || !one) return;
 	if (headAt(one) === under) return;
-	const rest = watcher.takeRecords();
+	watcher.takeRecords();
 	watcher.disconnect();
-	report(rest);
 	watcher = make(one);
 	for (const box of watching.values()) watcher.observe(box);
 };
