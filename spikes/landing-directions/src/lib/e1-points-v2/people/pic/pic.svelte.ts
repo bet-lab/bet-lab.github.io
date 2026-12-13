@@ -127,8 +127,9 @@ const outside = (v: DOMRectReadOnly, p: DOMRectReadOnly) => {
 };
 
 // What a frame draws, for the panel's test: its box as it stands on the screen — the box's own sides and corners (frame.css
-// gives it the frame's rounding, b the ring's disc), turned and sized as the frame and the box are (e's print is tilted).
-type Drawn = { cx: number; cy: number; cos: number; sin: number; s: number; w: number; h: number; r: number[] };
+// gives it the frame's rounding, b the ring's disc), turned and sized as the frame and the box are (e's print is tilted);
+// and within them, where a form draws nothing past an oval (c's edge fades out to none), that oval.
+type Drawn = { cx: number; cy: number; cos: number; sin: number; s: number; w: number; h: number; r: number[]; o?: number[] };
 
 const numberIn = (v: string) => {
 	const n = parseFloat(v);
@@ -143,10 +144,24 @@ const degreesOf = (v: string) => {
 };
 const sizeOf = (st: CSSStyleDeclaration) => (st.scale === 'none' ? 1 : numberIn(st.scale) || 1);
 
-/** a box of these sides and corners, turned (degrees) and sized about a middle */
-const shapeAt = (cx: number, cy: number, w: number, h: number, r: number[], deg: number, s: number): Drawn => {
+/** a box of these sides and corners (and oval), turned (degrees) and sized about a middle */
+const shapeAt = (cx: number, cy: number, w: number, h: number, r: number[], deg: number, s: number, o?: number[]): Drawn => {
 	const turn = (deg * Math.PI) / 180;
-	return { cx, cy, cos: Math.cos(turn), sin: Math.sin(turn), s, w, h, r };
+	return { cx, cy, cos: Math.cos(turn), sin: Math.sin(turn), s, w, h, r, o };
+};
+
+/** The oval a form draws within (`--pic-drawn-oval`: its middle across and down, its radii across and down, as percentages
+ * of the box's width and height), in the box's own measure from its middle; none when the form says none. */
+const ovalOf = (v: string, w: number, h: number) => {
+	const n = v.trim().split(/\s+/).map((q) => (q.endsWith('%') ? parseFloat(q) / 100 : NaN));
+	if (n.length !== 4 || !n.every((q) => Number.isFinite(q)) || n[2] <= 0 || n[3] <= 0) return undefined;
+	return [(n[0] - 0.5) * w, (n[1] - 0.5) * h, n[2] * w, n[3] * h];
+};
+/** does the oval reach into a rectangle (in the box's own measure): the point of it nearest the oval's middle says */
+const reaches = (o: number[], l: number, r: number, t: number, b: number) => {
+	const x = Math.min(Math.max(o[0], l), r);
+	const y = Math.min(Math.max(o[1], t), b);
+	return ((x - o[0]) / o[2]) ** 2 + ((y - o[1]) / o[3]) ** 2 < 1;
 };
 
 /** the upright bounds a shape fills on the screen */
@@ -188,12 +203,13 @@ const drawnOf = (el: HTMLElement, box: Element, at: DOMRectReadOnly): [Drawn, Dr
 	const cx = at.left + at.width / 2;
 	const cy = at.top + at.height / 2;
 	const corners = r.map((v) => v * f);
-	const now = shapeAt(cx, cy, w, h, corners, deg, s);
+	const oval = ovalOf(bs.getPropertyValue('--pic-drawn-oval'), w, h);
+	const now = shapeAt(cx, cy, w, h, corners, deg, s, oval);
 	if (el.dataset.picIn === undefined) return [now];
 	const restDeg = degreesOf(fs.getPropertyValue('--pic-turn')) + own;
 	const restSize = sizeOf(bs);
 	if (Math.abs(restDeg - deg) < 1e-3 && Math.abs(restSize - s) < 1e-4) return [now];
-	return [now, shapeAt(cx, cy, w, h, corners, restDeg, restSize)];
+	return [now, shapeAt(cx, cy, w, h, corners, restDeg, restSize, oval)];
 };
 
 /** the box upright: does a piece of the rectangle (in the box's own measure, from its middle) lie inside its corners */
@@ -205,6 +221,7 @@ const meetsUpright = (d: Drawn, l: number, r: number, t: number, b: number) => {
 	t = Math.max(t, -H);
 	b = Math.min(b, H);
 	if (r <= l || b <= t) return false;
+	if (d.o && !reaches(d.o, l, r, t, b)) return false;
 	const [tlx, tly, trx, try_, brx, bry, blx, bly] = d.r;
 	// each corner: the square its curve is cut from (left, right, top, foot), the middle of the curve, its radii
 	const corners = [
@@ -276,6 +293,13 @@ const meets = (d: Drawn, q: Rect) => {
 		((x - d.cx) * d.cos + (y - d.cy) * d.sin) / d.s,
 		(-(x - d.cx) * d.sin + (y - d.cy) * d.cos) / d.s
 	];
+	const piece = [own(q.l, q.t), own(q.r, q.t), own(q.r, q.b), own(q.l, q.b)];
+	// past the oval, nothing (the turned piece taken by the upright bounds it fills, which is no smaller)
+	if (d.o) {
+		const xs = piece.map((p) => p[0]);
+		const ys = piece.map((p) => p[1]);
+		if (!reaches(d.o, Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys))) return false;
+	}
 	const round = Math.min(Math.max(...d.r), d.w / 2, d.h / 2);
 	const W = d.w / 2 - round;
 	const H = d.h / 2 - round;
@@ -285,7 +309,7 @@ const meets = (d: Drawn, q: Rect) => {
 		[W, H],
 		[-W, H]
 	];
-	const g = gap(core, [own(q.l, q.t), own(q.r, q.t), own(q.r, q.b), own(q.l, q.b)]);
+	const g = gap(core, piece);
 	return g < 0 || g < round;
 };
 
