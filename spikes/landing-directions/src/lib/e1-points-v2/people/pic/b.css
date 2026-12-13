@@ -127,7 +127,7 @@
 	}
 	/* drawn in about the same middle (0.95 of 49.35 hundredths of the width), the ring stands from 17.494% to 92.506% of
 	   the frame's height, 3.1175 hundredths of its width in from each side; the picture's disc will stand 1.07 times as
-	   large (said for Contact's test, as its own size is held small while the frame waits) */
+	   large (said for Contact's test, which takes the disc as it will stand: its size eases there while it is read) */
 	:root[data-pics='b'] [data-member]:hover [data-frame] {
 		--pic-drawn-top: 0.17494;
 		--pic-drawn-foot: 0.07494;
@@ -181,29 +181,37 @@
 			bottom 0.6s var(--ease),
 			left 0.6s var(--ease);
 	}
-	/* the ring lights on the way in (keyframes, as every way in, so that the phone menu holds it too); what its keyframes
-	   leave alone still eases while it comes in (frame.css stops the rest), so that a point at the member then draws the
-	   ring in and turns it as at any time */
+	/* the ring lights on the way in (keyframes, as every way in, so that the phone menu holds it too), and the picture
+	   grows out of the middle; each by what nothing else moves (the ring's `filter`, the picture's `transform`), so that
+	   what a point at the member changes (the ring's size, turn and light, the picture's `scale`) still eases while it
+	   comes in (frame.css stops the rest) and the way in plays on under it to its end */
 	:root[data-pics='b'] [data-frame][data-pic-in]::after {
 		animation: pic-b-light 1.2s var(--ease) calc(var(--k) * 90ms + 0.3s) backwards;
 	}
 	:root[data-pics='b'] [data-frame='card'][data-pic-in]::after {
 		transition:
 			scale 0.6s var(--ease),
+			opacity 0.6s var(--ease),
 			rotate 1.1s var(--ease);
 	}
 	:root[data-pics='b'] [data-frame='with'][data-pic-in]::after,
 	:root[data-pics='b'] [data-frame='next'][data-pic-in]::after {
-		transition: rotate 0.7s var(--ease);
+		transition:
+			rotate 0.7s var(--ease),
+			opacity 0.6s var(--ease);
+	}
+	:root[data-pics='b'] [data-frame][data-pic-in] img,
+	:root[data-pics='b'] [data-frame][data-pic-in]::before {
+		transition: scale 0.6s var(--ease);
 	}
 	/* waiting is out of sight whatever points at the card (its name may be in the window before its picture) */
 	:root[data-pics='b'] [data-frame][data-pic-wait] img,
 	:root[data-pics='b'] [data-frame][data-pic-wait]::before {
 		opacity: 0 !important;
-		scale: 0.6 !important;
+		transform: scale(0.6) !important;
 	}
 	:root[data-pics='b'] [data-frame][data-pic-wait]::after {
-		opacity: 0 !important;
+		filter: opacity(0) !important;
 	}
 	:root[data-pics='b'] [data-frame][data-pic-in] img,
 	:root[data-pics='b'] [data-frame][data-pic-in]::before {
@@ -221,12 +229,12 @@
 
 @keyframes pic-b-light {
 	from {
-		opacity: 0;
+		filter: opacity(0);
 	}
 }
 @keyframes pic-b-in {
 	from {
 		opacity: 0;
-		scale: 0.6;
+		transform: scale(0.6);
 	}
 }

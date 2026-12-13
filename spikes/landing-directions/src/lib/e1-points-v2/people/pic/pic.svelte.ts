@@ -135,7 +135,8 @@ const outside = (v: DOMRectReadOnly, p: DOMRectReadOnly) => {
 };
 
 // What a frame draws, for the panel's test: its box as it stands on the screen — the box's own sides and corners (frame.css
-// gives it the frame's rounding, b the ring's disc), turned and sized as the frame and the box are (e's print is tilted);
+// gives it the frame's rounding, b the ring's disc), turned and sized as the frame and the box are (e's print is tilted,
+// and laid down by its way in);
 // and within them, where a form draws nothing past an oval (c's edge fades out to none), that oval. A form that draws
 // only dots round a disc in its box (b's ring) gives them, and then what it draws is those circles alone.
 type Circle = [x: number, y: number, r: number];
@@ -164,6 +165,14 @@ const degreesOf = (v: string) => {
 	return m[2] === 'deg' ? n : m[2] === 'rad' ? (n * 180) / Math.PI : m[2] === 'grad' ? n * 0.9 : n * 360;
 };
 const sizeOf = (st: CSSStyleDeclaration) => (st.scale === 'none' ? 1 : numberIn(st.scale) || 1);
+/** the turn (degrees) and the size a computed `transform` gives: a way in turns and sizes evenly by it (e's print laid
+ *  down), on top of the frame's own `rotate` and `scale` */
+const transformOf = (v: string): [deg: number, size: number] => {
+	const m = /^matrix\(([^)]+)\)$/.exec(v.trim());
+	if (!m) return [0, 1];
+	const [a, b] = m[1].split(',').map(Number);
+	return [(Math.atan2(b, a) * 180) / Math.PI, Math.hypot(a, b) || 1];
+};
 
 /** a box of these sides and corners (and oval), turned (degrees) and sized about a middle */
 const shapeAt = (cx: number, cy: number, w: number, h: number, r: number[], deg: number, s: number, o?: number[]): Drawn => {
@@ -190,8 +199,9 @@ const reaches = (o: number[], l: number, r: number, t: number, b: number) => {
  * evenly round from the right, at a distance, of a radius, then after a slash more dots, each an angle (degrees, the way
  * the page turns, from the right), a distance and a radius; `--pic-drawn-disc` the disc's radius. The dots turn as the
  * frame's `::after` (the ring) does; the disc is as large as the frame's `::before` stands against the ring, or as large
- * as it will stand: when its way in has played (it grows in) and its own size is no longer held small while the frame
- * waits, at what `--pic-drawn-grow` says (b's picture swells for a member pointed at). None when the form gives no dots. */
+ * as it will stand: its way in (a `transform`, growing it) is left out, and its own size is taken at the larger of what
+ * it stands at and what it eases to, `--pic-drawn-grow` (b's picture swells for a member pointed at). None when the form
+ * gives no dots. */
 const dotsOf = (el: HTMLElement, bs: CSSStyleDeclaration, at: DOMRectReadOnly): Circle[] | undefined => {
 	const [even = '', more = ''] = bs.getPropertyValue('--pic-drawn-dots').split('/');
 	const nums = (q: string) => q.trim().split(/\s+/).map(Number);
@@ -239,8 +249,9 @@ const drawnOf = (el: HTMLElement, box: Element, at: DOMRectReadOnly): [Drawn, Dr
 	const fs = getComputedStyle(el);
 	const bs = getComputedStyle(box);
 	const own = degreesOf(bs.rotate);
-	const deg = degreesOf(fs.rotate) + own;
-	const s = sizeOf(fs) * sizeOf(bs);
+	const [laid, sized] = transformOf(fs.transform);
+	const deg = degreesOf(fs.rotate) + own + laid;
+	const s = sizeOf(fs) * sizeOf(bs) * sized;
 	// the box's own sides, from the upright bounds its turned self fills
 	const c = Math.abs(Math.cos((deg * Math.PI) / 180));
 	const n = Math.abs(Math.sin((deg * Math.PI) / 180));

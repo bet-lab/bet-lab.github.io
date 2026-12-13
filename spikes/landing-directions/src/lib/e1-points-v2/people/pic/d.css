@@ -62,8 +62,17 @@
 	:root[data-pics='d'] [data-frame][data-pic-in] {
 		animation: pic-d-open 1s cubic-bezier(0.65, 0, 0.25, 1) calc(var(--k) * 100ms) backwards;
 	}
+	/* the picture settles by `transform`, which nothing else moves, so that what a point at the member changes (the
+	   picture's `scale`, the rim) still eases while it comes in (frame.css stops the rest) and the way in plays on under
+	   it to its end */
 	:root[data-pics='d'] [data-frame][data-pic-in] img {
 		animation: pic-d-settle 1.4s var(--ease) calc(var(--k) * 100ms) backwards;
+		transition:
+			scale 0.7s var(--ease),
+			translate 0.7s var(--ease);
+	}
+	:root[data-pics='d'] [data-frame][data-pic-in]::after {
+		transition: box-shadow 0.45s var(--ease);
 	}
 }
 @media (prefers-reduced-motion: reduce) {
@@ -83,7 +92,6 @@
 }
 @keyframes pic-d-settle {
 	from {
-		scale: 1.16;
-		translate: 0 6%;
+		transform: translate(0, 6%) scale(1.16);
 	}
 }

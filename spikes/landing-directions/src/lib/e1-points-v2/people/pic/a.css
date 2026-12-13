@@ -85,13 +85,17 @@
 	/* waiting is out of sight whatever points at the card (its name may be in the window before its picture) */
 	:root[data-pics='a'] [data-frame][data-pic-wait] img {
 		opacity: 0 !important;
-		scale: 1.22 !important;
+		transform: scale(1.22) !important;
 	}
 	:root[data-pics='a'] [data-frame][data-pic-in] img {
 		animation: pic-a-in 0.95s var(--ease) calc(var(--k) * 90ms) backwards;
 	}
-	/* the way in is the picture's alone: the pebble's shape and its rim still ease while it comes in (frame.css stops
-	   the rest), so that a point at the member then changes them as at any time */
+	/* the way in is the picture's alone, and its own: it sizes the picture by `transform`, which nothing else moves, so
+	   that what a point at the member changes (the picture's `scale`, the pebble's shape, its rim) still eases while it
+	   comes in (frame.css stops the rest) and the way in plays on under it to its end */
+	:root[data-pics='a'] [data-frame][data-pic-in] img {
+		transition: scale 0.6s var(--ease);
+	}
 	:root[data-pics='a'] [data-frame='card'][data-pic-in] {
 		transition: border-radius 0.9s var(--ease);
 	}
@@ -114,6 +118,6 @@
 @keyframes pic-a-in {
 	from {
 		opacity: 0;
-		scale: 1.22;
+		transform: scale(1.22);
 	}
 }

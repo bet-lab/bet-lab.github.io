@@ -149,8 +149,15 @@
 		rotate: var(--tilt) !important;
 		translate: none !important;
 	}
+	/* laid down by `transform`, which nothing else moves (on top of its turn at rest), so that what a point at the member
+	   changes (the print straightened, lifted, its shadow) still eases while it comes in (frame.css stops the rest) and
+	   the way in plays on under it to its end */
 	:root[data-pics='e'] [data-frame][data-pic-in] {
 		animation: pic-e-in 0.9s cubic-bezier(0.3, 1.25, 0.5, 1) calc(var(--k) * 90ms) backwards;
+		transition:
+			rotate 0.5s cubic-bezier(0.3, 1.5, 0.55, 1),
+			translate 0.5s var(--ease),
+			box-shadow 0.5s var(--ease);
 	}
 	/* held askew while it waits, the print will stand straight and lifted once in where the keyboard (or the pointer,
 	   below) is on it: the box watched (pic.svelte.ts) stands there already */
@@ -181,12 +188,11 @@
 	}
 }
 
-/* laid down: from a little smaller and four times the tilt, so the print never leaves its own box on the way (a drop from
-   below would cross the name under a narrow card) */
+/* laid down: from a little smaller and three times the tilt more (four times it at rest), so the print never leaves its
+   own box on the way (a drop from below would cross the name under a narrow card) */
 @keyframes pic-e-in {
 	from {
 		opacity: 0;
-		rotate: calc(var(--tilt) * 4);
-		scale: 0.9;
+		transform: rotate(calc(var(--tilt) * 3)) scale(0.9);
 	}
 }

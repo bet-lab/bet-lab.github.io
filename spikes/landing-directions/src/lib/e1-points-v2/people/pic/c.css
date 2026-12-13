@@ -23,6 +23,18 @@
 	inherits: true;
 	initial-value: 0;
 }
+/* how far the way in has grown the dots and filled the middle (0 to 1): the way in moves these alone, so that what a
+   point at the member changes (the dots, the middle, the edge) still eases while it comes in */
+@property --pic-g {
+	syntax: '<number>';
+	inherits: true;
+	initial-value: 1;
+}
+@property --pic-f {
+	syntax: '<number>';
+	inherits: true;
+	initial-value: 1;
+}
 :root[data-pics='c'] [data-frame] {
 	--pitch: 4px;
 	/* the first row of dots: whole from the frame's top edge down, so that the top coming into the window draws at
@@ -32,6 +44,8 @@
 	--pic-core: 58%;
 	--pic-mid: 1;
 	--pic-edge: 0;
+	--pic-g: 1;
+	--pic-f: 1;
 	--whole: 3.4px;
 	position: relative;
 	overflow: hidden;
@@ -48,9 +62,17 @@
 @supports (mask-composite: intersect) {
 	:root[data-pics='c'] [data-frame] {
 		mask-image:
-			radial-gradient(ellipse 50% 50% at 50% 44%, rgb(0 0 0 / var(--pic-mid)) var(--pic-core), transparent calc(var(--pic-core) + 22%)),
+			radial-gradient(
+				ellipse 50% 50% at 50% 44%,
+				rgb(0 0 0 / calc(var(--pic-mid) * var(--pic-f))) calc(var(--pic-core) * var(--pic-f)),
+				transparent calc(var(--pic-core) * var(--pic-f) + 22%)
+			),
 			radial-gradient(ellipse 50% 50% at 50% 44%, #000 50%, rgb(0 0 0 / var(--pic-edge)) 118%),
-			radial-gradient(circle at 50% 50%, #000 calc(var(--pic-dot) - 0.45px), transparent var(--pic-dot));
+			radial-gradient(
+				circle at 50% 50%,
+				#000 calc(var(--pic-dot) * var(--pic-g) - 0.45px),
+				transparent calc(var(--pic-dot) * var(--pic-g))
+			);
 		mask-size:
 			100% 100%,
 			100% 100%,
@@ -128,14 +150,17 @@
 	   hidden besides, as where the masks are not laid together) */
 	:root[data-pics='c'] [data-frame][data-pic-wait] {
 		opacity: 0;
-		--pic-dot: 0px !important;
-		--pic-core: 0% !important;
-		--pic-mid: 0 !important;
+		--pic-g: 0 !important;
+		--pic-f: 0 !important;
 	}
 	/* coming in, the dots grow out of nothing where the masks are laid and the engine can move them (pic.svelte.ts says
 	   so on the root; it would step them else, all at once halfway), and the frame comes up as a whole where not */
 	:root[data-pics='c'] [data-frame][data-pic-in] {
 		animation: pic-c-up 0.7s var(--ease) calc(var(--k) * 90ms) backwards;
+		transition:
+			--pic-dot 0.55s var(--ease),
+			--pic-core 0.7s var(--ease),
+			--pic-edge 0.7s var(--ease);
 	}
 	@supports (mask-composite: intersect) {
 		:root[data-pics='c'][data-pics-registered] [data-frame][data-pic-in] {
@@ -151,13 +176,11 @@
 
 @keyframes pic-c-in {
 	0% {
-		--pic-dot: 0px;
-		--pic-core: 0%;
-		--pic-mid: 0;
+		--pic-g: 0;
+		--pic-f: 0;
 	}
 	45% {
-		--pic-core: 0%;
-		--pic-mid: 0;
+		--pic-f: 0;
 	}
 }
 @keyframes pic-c-up {
