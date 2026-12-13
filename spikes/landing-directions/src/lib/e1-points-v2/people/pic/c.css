@@ -58,7 +58,8 @@
 		--pic-edge 0.7s var(--ease);
 }
 /* the middle, whole; the dots, fainter towards the corners; the two laid together (where the masks can be laid
-   together so: without it the frame is a plain rounded one) */
+   together so: without it the frame is a plain rounded one). The dots are laid on the edge, not the edge on the dots:
+   laid the other way, the engines let the dots through faintly along the frame's rounded outline past the edge */
 @supports (mask-composite: intersect) {
 	:root[data-pics='c'] [data-frame] {
 		mask-image:
@@ -67,27 +68,31 @@
 				rgb(0 0 0 / calc(var(--pic-mid) * var(--pic-f))) calc(var(--pic-core) * var(--pic-f)),
 				transparent calc(var(--pic-core) * var(--pic-f) + 22%)
 			),
-			radial-gradient(ellipse 50% 50% at 50% 44%, #000 50%, rgb(0 0 0 / var(--pic-edge)) 118%),
 			radial-gradient(
 				circle at 50% 50%,
 				#000 calc(var(--pic-dot) * var(--pic-g) - 0.45px),
 				transparent calc(var(--pic-dot) * var(--pic-g))
-			);
+			),
+			radial-gradient(ellipse 50% 50% at 50% 44%, #000 50%, rgb(0 0 0 / var(--pic-edge)) 118%);
 		mask-size:
 			100% 100%,
-			100% 100%,
-			var(--pitch) var(--pitch);
+			var(--pitch) var(--pitch),
+			100% 100%;
 		mask-position:
 			0 0,
-			0 0,
-			50% calc(var(--row) - var(--pitch) / 2);
-		mask-repeat: no-repeat, no-repeat, repeat;
+			50% calc(var(--row) - var(--pitch) / 2),
+			0 0;
+		mask-repeat: no-repeat, repeat, no-repeat;
 		mask-composite: add, intersect, add;
 		/* past the oval where the edge has faded out (118% of the gradient's ellipse) nothing is drawn: the corners are
 		   empty, which the test under Contact's panel reads (pic.svelte.ts); pointed at, the frame is drawn whole, and
 		   so it is while the edge fades again after (the oval comes back at once, the dots past it only as it ends) */
 		--pic-drawn-oval: 50% 44% 59% 59%;
 		--pic-drawn-past: var(--pic-edge);
+		/* and between the whole middle (where the first layer fades out, at (--pic-core + 22%) / 2 of the box) and the
+		   oval, only the dots: the test sees the gaps between them as empty */
+		--pic-drawn-fill: 50% 44% 40% 40%;
+		--pic-drawn-grid: var(--pitch) var(--row) var(--pic-dot);
 	}
 	@media (hover: hover) {
 		:root[data-pics='c'] [data-member]:hover [data-frame],
@@ -105,6 +110,7 @@
 	--row: 1.3px;
 	--pic-dot: 1.75px;
 	--pic-core: 62%;
+	--pic-drawn-fill: 50% 44% 42% 42%;
 	--whole: 3.8px;
 	border-radius: 18px;
 }
@@ -113,6 +119,7 @@
 	--row: 0.7px;
 	--pic-dot: 1.15px;
 	--pic-core: 56%;
+	--pic-drawn-fill: 50% 44% 39% 39%;
 	--whole: 2.6px;
 	border-radius: 9px;
 }
@@ -121,6 +128,7 @@
 	--row: 0.5px;
 	--pic-dot: 0.95px;
 	--pic-core: 72%;
+	--pic-drawn-fill: 50% 44% 47% 47%;
 	--whole: 2.1px;
 	border-radius: 6px;
 }

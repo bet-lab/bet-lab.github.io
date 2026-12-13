@@ -137,8 +137,9 @@ const outside = (v: DOMRectReadOnly, p: DOMRectReadOnly) => {
 // What a frame draws, for the panel's test: its box as it stands on the screen — the box's own sides and corners (frame.css
 // gives it the frame's rounding, b the ring's disc), turned and sized as the frame and the box are (e's print is tilted,
 // and laid down by its way in);
-// and within them, where a form draws nothing past an oval (c's edge fades out to none), that oval. A form that draws
-// only dots round a disc in its box (b's ring) gives them, and then what it draws is those circles alone.
+// and within them, where a form draws nothing past an oval (c's edge fades out to none), that oval, and where it draws only
+// a grid of dots between a whole middle and the oval (c's points), the middle and the grid. A form that draws only dots
+// round a disc in its box (b's ring) gives them, and then what it draws is those circles alone.
 type Circle = [x: number, y: number, r: number];
 type Drawn = {
 	cx: number;
@@ -150,8 +151,11 @@ type Drawn = {
 	h: number;
 	r: number[];
 	o?: number[];
+	fill?: number[];
+	grid?: number[];
 	dots?: Circle[];
 };
+type Within = Pick<Drawn, 'o' | 'fill' | 'grid'>;
 
 const numberIn = (v: string) => {
 	const n = parseFloat(v);
@@ -174,21 +178,62 @@ const transformOf = (v: string): [deg: number, size: number] => {
 	return [(Math.atan2(b, a) * 180) / Math.PI, Math.hypot(a, b) || 1];
 };
 
-/** a box of these sides and corners (and oval), turned (degrees) and sized about a middle */
-const shapeAt = (cx: number, cy: number, w: number, h: number, r: number[], deg: number, s: number, o?: number[]): Drawn => {
+/** a box of these sides and corners (and what it draws within them), turned (degrees) and sized about a middle */
+const shapeAt = (cx: number, cy: number, w: number, h: number, r: number[], deg: number, s: number, within: Within): Drawn => {
 	const turn = (deg * Math.PI) / 180;
-	return { cx, cy, cos: Math.cos(turn), sin: Math.sin(turn), s, w, h, r, o };
+	return { cx, cy, cos: Math.cos(turn), sin: Math.sin(turn), s, w, h, r, ...within };
 };
 
-/** The oval a form draws within (`--pic-drawn-oval`: its middle across and down, its radii across and down, as percentages
- * of the box's width and height), in the box's own measure from its middle; none when the form says none, or while it
- * still draws past it (`--pic-drawn-past` above 0: c's outer dots fading after a pointer leaves, the oval already back). */
-const ovalOf = (bs: CSSStyleDeclaration, w: number, h: number) => {
-	if (numberIn(bs.getPropertyValue('--pic-drawn-past')) > 0) return undefined;
-	const v = bs.getPropertyValue('--pic-drawn-oval');
+/** an oval a form gives (its middle across and down, its radii across and down, as percentages of the box's width and
+ * height), in the box's own measure from its middle; none when the form gives none */
+const ovalOf = (v: string, w: number, h: number) => {
 	const n = v.trim().split(/\s+/).map((q) => (q.endsWith('%') ? parseFloat(q) / 100 : NaN));
 	if (n.length !== 4 || !n.every((q) => Number.isFinite(q)) || n[2] <= 0 || n[3] <= 0) return undefined;
 	return [(n[0] - 0.5) * w, (n[1] - 0.5) * h, n[2] * w, n[3] * h];
+};
+/** What a form draws within its box, in the box's own measure: the oval it draws nothing past (`--pic-drawn-oval`); and,
+ * where it draws only dots between a whole middle and that oval, the middle (`--pic-drawn-fill`, an oval drawn whole) and
+ * the dots (`--pic-drawn-grid`: their pitch, the first row's middle from the box's top, their radius — every column about
+ * the box's middle). The dots and the middle are taken grown (c's way in grows them from none). Nothing of it when the form
+ * gives no oval, or while it still draws past it (`--pic-drawn-past` above 0: c's outer dots fading after a pointer
+ * leaves, the oval already back): then the box is drawn whole. */
+const withinOf = (bs: CSSStyleDeclaration, w: number, h: number): Within => {
+	if (numberIn(bs.getPropertyValue('--pic-drawn-past')) > 0) return {};
+	const o = ovalOf(bs.getPropertyValue('--pic-drawn-oval'), w, h);
+	if (!o) return {};
+	const g = bs.getPropertyValue('--pic-drawn-grid').trim().split(/\s+/).map(numberIn);
+	const grid = g.length === 3 && g[0] > 0 && g[2] > 0 ? g : undefined;
+	return { o, fill: grid && ovalOf(bs.getPropertyValue('--pic-drawn-fill'), w, h), grid };
+};
+const inOval = (o: number[], x: number, y: number) => ((x - o[0]) / o[2]) ** 2 + ((y - o[1]) / o[3]) ** 2 < 1;
+const clamp = (v: number, lo: number, hi: number) => Math.min(Math.max(v, lo), hi);
+/** does a piece of the box (in its own measure) meet a dot of its grid where the dot lies inside the oval: for each dot
+ * that reaches into the piece, the points of the piece within the dot nearest the dot's middle, nearest the oval's middle,
+ * and along the way from the one middle to the other, say */
+const gridMeets = (d: Drawn, l: number, r: number, t: number, b: number) => {
+	const o = d.o!;
+	const [pitch, row, rad] = d.grid!;
+	const top = -d.h / 2 + row;
+	const within = (x: number, y: number, px: number, py: number) => (px - x) ** 2 + (py - y) ** 2 < rad * rad;
+	for (let k = Math.ceil((l - rad) / pitch); k * pitch < r + rad; k++)
+		for (let j = Math.ceil((t - rad - top) / pitch); top + j * pitch < b + rad; j++) {
+			const x = k * pitch;
+			const y = top + j * pitch;
+			const nx = clamp(x, l, r);
+			const ny = clamp(y, t, b);
+			if (!within(x, y, nx, ny)) continue;
+			if (inOval(o, nx, ny)) return true;
+			const ox = clamp(o[0], l, r);
+			const oy = clamp(o[1], t, b);
+			if (within(x, y, ox, oy) && inOval(o, ox, oy)) return true;
+			const away = Math.hypot(o[0] - x, o[1] - y);
+			if (away > 0) {
+				const ax = clamp(x + ((o[0] - x) / away) * rad * 0.999, l, r);
+				const ay = clamp(y + ((o[1] - y) / away) * rad * 0.999, t, b);
+				if (within(x, y, ax, ay) && inOval(o, ax, ay)) return true;
+			}
+		}
+	return false;
 };
 /** does the oval reach into a rectangle (in the box's own measure): the point of it nearest the oval's middle says */
 const reaches = (o: number[], l: number, r: number, t: number, b: number) => {
@@ -276,15 +321,15 @@ const drawnOf = (el: HTMLElement, box: Element, at: DOMRectReadOnly): [Drawn, Dr
 	const cx = at.left + at.width / 2;
 	const cy = at.top + at.height / 2;
 	const corners = r.map((v) => v * f);
-	const oval = ovalOf(bs, w, h);
-	const now = shapeAt(cx, cy, w, h, corners, deg, s, oval);
+	const within = withinOf(bs, w, h);
+	const now = shapeAt(cx, cy, w, h, corners, deg, s, within);
 	// (a form that draws dots does not turn or size its frame or box: the ring turns inside)
 	now.dots = deg === 0 && s === 1 ? dotsOf(el, bs, at) : undefined;
 	if (el.dataset.picIn === undefined) return [now];
 	const restDeg = degreesOf(fs.getPropertyValue('--pic-turn')) + own;
 	const restSize = sizeOf(bs);
 	if (Math.abs(restDeg - deg) < 1e-3 && Math.abs(restSize - s) < 1e-4) return [now];
-	return [now, shapeAt(cx, cy, w, h, corners, restDeg, restSize, oval)];
+	return [now, shapeAt(cx, cy, w, h, corners, restDeg, restSize, within)];
 };
 
 /** the box upright: does a piece of the rectangle (in the box's own measure, from its middle) lie inside its corners */
@@ -297,6 +342,8 @@ const meetsUpright = (d: Drawn, l: number, r: number, t: number, b: number) => {
 	b = Math.min(b, H);
 	if (r <= l || b <= t) return false;
 	if (d.o && !reaches(d.o, l, r, t, b)) return false;
+	// between the whole middle and the oval, only the dots are drawn: a piece there that meets none of them is not
+	if (d.grid && !(d.fill && reaches(d.fill, l, r, t, b)) && !gridMeets(d, l, r, t, b)) return false;
 	const [tlx, tly, trx, try_, brx, bry, blx, bly] = d.r;
 	// each corner: the square its curve is cut from (left, right, top, foot), the middle of the curve, its radii
 	const corners = [
