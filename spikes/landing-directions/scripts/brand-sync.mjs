@@ -58,6 +58,8 @@ const SMALL_REDRAWN = ['e'];
 // left out) the small cut may move: the e's lower stroke, its curl, which is the seventh to the
 // thirteenth command. Every other number has to match the normal cut like any other letter's.
 /** How far the redrawn stroke of the small cut leaves the normal cut, in gaps (the brand's e: 1.18 at most). */
+/** What the small cut adds to a letter's advance at each of those sizes (units; the brand's own numbers). */
+const SMALL_GAPS = [29.25, 7.31, 0];
 const OPENS_AT_MOST = 1.25;
 /** ...and at least this much of it (0.27 at the least, the path data's own). */
 const OPENS_AT_LEAST = 0.2;
@@ -147,6 +149,9 @@ for (let i = 1; i < smallCut.length; i++)
 	if (!(smallCut[i][0] > smallCut[i - 1][0] && smallCut[i][1] < smallCut[i - 1][1]))
 		fail(`the small cut should open as the wordmark gets smaller: ${JSON.stringify(smallCut)}`);
 if (smallCut.at(-1)[1] !== 0) fail('the largest small-cut state should match the normal cut');
+// the gaps themselves are the brand's design, which the data has no second source for: they are
+// named here, so a brand that changes them is a change somebody makes in this script on purpose
+if (!same(smallCut.map((r) => r[1]), SMALL_GAPS)) fail(`the small cut's gaps are ${smallCut.map((r) => r[1])}, not the ${SMALL_GAPS} this was made for`);
 
 // The outlines, normal cut, at each master: [advance, ...the numbers of the commands in order].
 // Every master has to be a whole outline with the commands of the first one, or a weight drawn
@@ -318,7 +323,7 @@ for (const g of glyphs) {
 // contour, inner ones too, within TOLERANCE — and have to paint the same ground: a contour that
 // runs the other way round lies in the same place and still fills a letter's counter.
 const logo = resolve(brand, 'dist/logo/betlab-wordmark-light.svg');
-const svg = read(logo);
+const svg = read(logo).replace(/^\uFEFF/, '');
 // the paths are read as they stand, so nothing may move or clip them from outside
 // — the file is exactly a root svg with a viewBox and one plain path per letter, nothing else
 // (no style, nested svg, comment, group, clip or mask), or it stops here
