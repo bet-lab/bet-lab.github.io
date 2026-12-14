@@ -8,7 +8,17 @@
 	import Trace from './Trace.svelte';
 	import { CLOSING } from './site/copy.js';
 	import Phrase from './site/Phrase.svelte';
-	import { LENGTH, PLATES, frame, script, type Frame, type PlateId, type Script } from './world.js';
+	import {
+		LENGTH,
+		PLATES,
+		frame,
+		holdsWords,
+		plate,
+		script,
+		type Frame,
+		type PlateId,
+		type Script
+	} from './world.js';
 
 	const AT = script(0.45).stops.map((s) => (s.arrive + s.leave) / 2);
 	const ANCHOR: Partial<Record<PlateId, string>> = { mol: 'fields', path: 'path', end: 'contact' };
@@ -104,10 +114,12 @@
 		//   before it.
 		// - On any screen a caption fades out across the margin as it nears either edge, rather than
 		//   being cut by it.
-		// - On a short wide screen a field's caption set high on the wall (the molecule's) comes down to
-		//   stand clear of the words above it, where the room over its glass allows. Where it does not
-		//   (the turbines reach nearly to the words), the words give way while the caption runs into
-		//   them, and come back once it has gone.
+		// - On a short wide screen a caption set high on the wall comes down to stand clear of the words
+		//   above it, where the room over its glass allows it to do so wholly; the working steps come down
+		//   as one row. Where a field's caption cannot (the turbines reach nearly to the words), the words
+		//   give way while it runs into them and are gone before it shows; they come back once it has
+		//   gone. A working step that cannot gives way instead, since the words carry the links to the
+		//   open-source tools.
 		type Line = { top: number; bottom: number; right: number };
 		type Say = {
 			el: HTMLElement;
@@ -116,12 +128,16 @@
 			side: number;
 			shown: number;
 			moved: number;
+			/** Its own fading in and out, before any caption runs into it. */
+			natural: number;
+			/** Left edge on the screen, where it holds while the wall moves. */
+			want: number;
 			/** Its lines: tops and bottoms in the stage, right ends from its own left edge. */
 			lines: Line[];
 		};
 		const says: Say[] = Array.from(box.querySelectorAll<HTMLElement>('[data-say]')).map((el) => {
 			const [first, last] = el.dataset.say!.split(',').map(Number);
-			return { el, first, last, side: Number(el.dataset.side ?? 0), shown: -1, moved: NaN, lines: [] };
+			return { el, first, last, side: Number(el.dataset.side ?? 0), shown: -1, moved: NaN, natural: 0, want: 0, lines: [] };
 		});
 		const sayOf = (el: HTMLElement | null) => says.find((s) => s.el === el) ?? null;
 		const caps = Array.from(box.querySelectorAll<HTMLElement>('[data-on]')).map((el) => ({
@@ -132,11 +148,12 @@
 			width: 0,
 			shown: -1,
 			moved: 0,
-			/** Left edge on the screen. */
-			l: 0,
 			/** The words above it, and how far right their lines reach where they share its height. */
 			say: null as Say | null,
-			reach: NaN
+			reach: NaN,
+			/** Its opacity before it waits for the words, and how far it has run into them (0..1). */
+			raw: 0,
+			near: 0
 		}));
 
 		// The light draws the past and the plan as it crosses the glass (up to 1/tail). Once it has
@@ -206,20 +223,30 @@
 			const fieldTop = under(fieldSay);
 			const stepTop = under(pathSay);
 			for (const c of caps) {
-				let top = '';
-				if (tight) top = `${Math.round(c.index >= 0 ? fieldTop : stepTop)}px`;
-				else if (!thin && c.index >= 0 && PLATES[c.index].top !== undefined) {
-					c.el.style.top = '';
-					c.el.style.bottom = '';
-					const r = c.el.getBoundingClientRect();
-					const need = fieldTop - (r.top - boxTop);
-					const room = f.pt + f.hp * PLATES[c.index].top! - 24 - (r.bottom - boxTop);
-					const down = Math.min(need, room);
-					if (down > 0) top = `${Math.round(r.top - boxTop + down)}px`;
-				}
+				const top = tight ? `${Math.round(c.index >= 0 ? fieldTop : stepTop)}px` : '';
 				if (c.el.style.top !== top) c.el.style.top = top;
-				const bottom = top && !thin ? 'auto' : '';
-				if (c.el.style.bottom !== bottom) c.el.style.bottom = bottom;
+				if (c.el.style.bottom !== '') c.el.style.bottom = '';
+			}
+			if (!thin) {
+				// Down by as much as clears the words, or not at all; 16px stays between it and its glass.
+				const lower = (group: typeof caps, want: number, glass: number | undefined) => {
+					if (group.length === 0 || glass === undefined) return;
+					const rects = group.map((c) => c.el.getBoundingClientRect());
+					const top = Math.min(...rects.map((r) => r.top)) - boxTop;
+					const bottom = Math.max(...rects.map((r) => r.bottom)) - boxTop;
+					const down = want - top;
+					if (down <= 0 || bottom + down > f.pt + f.hp * glass - 16) return;
+					group.forEach((c, k) => {
+						c.el.style.top = `${Math.round(rects[k].top - boxTop + down)}px`;
+						c.el.style.bottom = 'auto';
+					});
+				};
+				for (const c of caps) if (c.index >= 0) lower([c], fieldTop, PLATES[c.index].top);
+				lower(
+					caps.filter((c) => c.index < 0),
+					stepTop,
+					plate('path').top
+				);
 			}
 			for (const s of says) {
 				const left = s.el.getBoundingClientRect().left;
@@ -275,6 +302,28 @@
 				lastHead = head;
 				box.style.setProperty('--tx', `${(-cam * f.wp).toFixed(2)}px`);
 				const gutter = Math.max(24, f.w * 0.04);
+				const wide = !thin && f.w >= 860;
+				for (const s of says) {
+					const before = sc.stops[s.first - 1];
+					const here = sc.stops[s.first];
+					// The closing words wait until the last piece has come to rest beside them.
+					const [t0, t1] = s.side ? [0.87, 1] : [0.5, 0.82];
+					let o = ease(mix(before.to, here.from, t0), mix(before.to, here.from, t1), cam);
+					const after = sc.stops[s.last + 1];
+					if (after) {
+						const end = sc.stops[s.last];
+						o *= 1 - ease(mix(end.to, after.from, 0.1), mix(end.to, after.from, 0.38), cam);
+					}
+					s.natural = o;
+					// Statements hold their place on the stage while the wall moves behind them.
+					s.want = wide && s.side ? f.w * s.side : gutter;
+					const home = f.w / 2 + (PLATES[s.first].c - 0.5 - cam) * f.wp;
+					const shift = Math.round((s.want - home) * 10) / 10;
+					if (shift !== s.moved) {
+						s.moved = shift;
+						s.el.style.transform = `translate3d(${shift}px,0,0)`;
+					}
+				}
 				for (const c of caps) {
 					let o = ease(c.x - 0.02, c.x + 0.06, head);
 					let shift = 0;
@@ -287,10 +336,20 @@
 						shift = Math.round(clamp(f.w - gutter - (home + c.width), -most, 0) * 10) / 10;
 					}
 					const l = home + shift;
-					c.l = l;
 					// Gone by the time its box reaches the edge of the screen.
 					const over = Math.max(gutter - l, l + c.width - (f.w - gutter), 0);
 					o *= 1 - ease(0, gutter, over);
+					c.raw = o;
+					c.near = 0;
+					if (c.say && !Number.isNaN(c.reach)) {
+						// How far it has come into the end of the words' lines at its height, across half a margin.
+						const near = ease(0, gutter / 2, c.say.want + c.reach + gutter / 2 - l);
+						const there = near * Math.min(1, c.say.natural * 10);
+						if (c.index >= 0) {
+							c.near = near;
+							o = mix(o, clamp(2 * o - 1, 0, 1), there);
+						} else o *= 1 - there;
+					}
 					o = Math.round(o * 100) / 100;
 					if (o !== c.shown) {
 						c.shown = o;
@@ -311,36 +370,15 @@
 						intro.style.pointerEvents = o < 0.5 ? 'none' : '';
 					}
 				}
-				const wide = !thin && f.w >= 860;
 				for (const s of says) {
-					const before = sc.stops[s.first - 1];
-					const here = sc.stops[s.first];
-					// The closing words wait until the last piece has come to rest beside them.
-					const [t0, t1] = s.side ? [0.87, 1] : [0.5, 0.82];
-					let o = ease(mix(before.to, here.from, t0), mix(before.to, here.from, t1), cam);
-					const after = sc.stops[s.last + 1];
-					if (after) {
-						const end = sc.stops[s.last];
-						o *= 1 - ease(mix(end.to, after.from, 0.1), mix(end.to, after.from, 0.38), cam);
-					}
-					const want = wide && s.side ? f.w * s.side : gutter;
-					// Gone by the time a caption at its height reaches the end of its lines, across half a margin.
-					for (const c of caps) {
-						if (c.say !== s || Number.isNaN(c.reach)) continue;
-						o *= 1 - ease(0, gutter / 2, want + c.reach + gutter / 2 - c.l) * c.shown;
-					}
+					// The words are gone by the time a field's caption running into them is half shown.
+					let o = s.natural;
+					for (const c of caps) if (c.say === s && c.near) o *= 1 - c.near * clamp(2 * c.raw, 0, 1);
 					o = Math.round(o * 100) / 100;
 					if (o !== s.shown) {
 						s.shown = o;
 						s.el.style.opacity = String(o);
 						s.el.style.pointerEvents = o < 0.5 ? 'none' : '';
-					}
-					// Statements hold their place on the stage while the wall moves behind them.
-					const home = f.w / 2 + (PLATES[s.first].c - 0.5 - cam) * f.wp;
-					const shift = Math.round((want - home) * 10) / 10;
-					if (shift !== s.moved) {
-						s.moved = shift;
-						s.el.style.transform = `translate3d(${shift}px,0,0)`;
 					}
 				}
 			}
@@ -460,19 +498,29 @@
 		const surface = canvas;
 		if (!root || !box || !surface) return;
 		const reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
-		// A stage too short to hold the words above the glass is laid out as the still page.
+		// A stage too short to hold the words above the glass is laid out as the still page: one under
+		// 560px, or one so wide for its height that the glass's tops are cropped.
 		const short = window.matchMedia('(max-height: 559px)');
+		const still = () =>
+			reduce.matches || short.matches || !holdsWords(document.documentElement.clientWidth, window.innerHeight);
+		let mode: boolean | null = null;
 		let teardown = () => {};
 		const setup = () => {
+			mode = still();
 			teardown();
-			teardown = reduce.matches || short.matches ? runStill(root) : runLive(root, box, surface);
+			teardown = mode ? runStill(root) : runLive(root, box, surface);
+		};
+		const resized = () => {
+			if (still() !== mode) setup();
 		};
 		setup();
 		reduce.addEventListener('change', setup);
 		short.addEventListener('change', setup);
+		window.addEventListener('resize', resized);
 		return () => {
 			reduce.removeEventListener('change', setup);
 			short.removeEventListener('change', setup);
+			window.removeEventListener('resize', resized);
 			teardown();
 		};
 	});

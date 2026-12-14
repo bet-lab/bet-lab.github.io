@@ -49,7 +49,7 @@ const SPECS: PlateSpec[] = [
 	{ id: 'forecast', gap: 0.75, a: 0.344, b: 0.656, wide: [0.28, 0.72], top: 0.399 },
 	{ id: 'ml', gap: 0.75, a: 0.307, b: 0.693, top: 0.621 },
 	{ id: 'mpc', gap: 0.75, a: 0.251, b: 0.748, top: 0.589 },
-	{ id: 'path', gap: 0.87, a: 0.148, b: 0.852, pieces: true },
+	{ id: 'path', gap: 0.87, a: 0.148, b: 0.852, pieces: true, top: 0.63 },
 	{ id: 'end', gap: 0.93, a: 0.21, b: 0.45, wide: [0.245, 0.725] }
 ];
 
@@ -108,6 +108,19 @@ export function frame(w: number, h: number): Frame {
 		hv: w / (2 * wp),
 		band: hp < h - 0.5 ? 1 : 0
 	};
+}
+
+/** The highest glass on the wall (the turbines' blade tips), from the top of the plate. */
+const HIGHEST = Math.min(...SPECS.flatMap((spec) => (spec.top === undefined ? [] : [spec.top])));
+/** How far below the top of the stage the highest glass must stand for its caption to be read above it,
+ *  under the header, in pixels. */
+const HEADROOM = 140;
+
+/** Whether a stage of this size holds its captions above the glass. A stage wide for its height shows
+ *  the plates large and crops their tops; past this, the page is laid out still. */
+export function holdsWords(w: number, h: number) {
+	const f = frame(w, h);
+	return f.pt + f.hp * HIGHEST >= HEADROOM;
 }
 
 // --- The scroll script -------------------------------------------------------------------------
