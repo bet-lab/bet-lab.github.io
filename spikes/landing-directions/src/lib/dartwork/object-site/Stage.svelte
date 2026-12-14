@@ -127,18 +127,22 @@
 
 		const intro = box.querySelector<HTMLElement>('.intro');
 		const close = box.querySelector<HTMLElement>('.say.close');
+		const fieldSay = box.querySelector<HTMLElement>('.st-mol .say');
+		const pathSay = box.querySelector<HTMLElement>('.st-path .say');
 		let introShown = -1;
 
 		let dead = false;
+		let timers: ReturnType<typeof setTimeout>[] = [];
 		let light: Light | null = createLight(surface, plateSrc, () => {
 			dead = true;
 			lit = false;
 			gone = false;
+			for (const t of timers) clearTimeout(t);
+			timers = [];
 		});
 		let ready = false;
 		let introDone = false;
 		let litAt = 0;
-		let timers: ReturnType<typeof setTimeout>[] = [];
 
 		const hero = box.querySelector<HTMLElement>('.st-hero');
 		const playing = [
@@ -156,6 +160,19 @@
 			light?.resize(Math.round(f.w * dpr), Math.round(f.h * dpr));
 			lastCam = NaN;
 			for (const c of caps) c.width = c.el.offsetWidth;
+			// Under a band, captions stand on the floor under the glass only where they fit there. Where
+			// the band is nearly as tall as the screen, they go up onto the wall instead, under the words
+			// that are showing, which leaves them clear of the glass.
+			const floor = f.h - (f.pt + f.hp * 0.985) - 12;
+			const tight = f.band === 1 && caps.some((c) => c.el.offsetHeight > floor);
+			const under = (say: HTMLElement | null) =>
+				say ? say.getBoundingClientRect().bottom - box.getBoundingClientRect().top + 24 : 0;
+			const fieldTop = tight ? under(fieldSay) : 0;
+			const stepTop = tight ? under(pathSay) : 0;
+			for (const c of caps) {
+				const top = !tight ? '' : `${Math.round(c.index >= 0 ? fieldTop : stepTop)}px`;
+				if (c.el.style.top !== top) c.el.style.top = top;
+			}
 			// Under a band, the closing words go below the glass only where they fit there.
 			if (close) {
 				const room = f.h - (f.pt + f.hp * 0.985) - 16;
@@ -285,7 +302,7 @@
 				if (ready && introDone && !lit) {
 					lit = true;
 					litAt = now;
-					timers.push(setTimeout(() => (gone = true), 450));
+					timers.push(setTimeout(() => (gone = !dead), 450));
 					timers.push(setTimeout(() => light?.warm(), 1400));
 				}
 			}
@@ -305,13 +322,17 @@
 		const visibility = () => (document.hidden ? stop() : start());
 		const sizer = new ResizeObserver(resize);
 
-		// A link or a control that takes focus brings the camera to its place on the wall.
+		// A link or a control reached by keyboard brings the camera to its place on the wall, where its
+		// words are fully shown. A click lands on what is already in view, and a part of the wall that
+		// an in-page link focuses is already on its way there.
 		const focus = (event: FocusEvent) => {
-			const target = (event.target as HTMLElement).closest<HTMLElement>('[data-p]');
+			const el = event.target as HTMLElement;
+			if (el.tabIndex < 0 || !el.matches(':focus-visible')) return;
+			const target = el.closest<HTMLElement>('[data-p]');
 			if (!target) return;
 			const p = Number(target.dataset.p);
 			const top = root.getBoundingClientRect().top + window.scrollY + p * f.h;
-			if (Math.abs(window.scrollY - top) > f.h * 0.3) window.scrollTo({ top, behavior: 'instant' });
+			if (Math.abs(window.scrollY - top) > 2) window.scrollTo({ top, behavior: 'instant' });
 		};
 
 		resize();
@@ -342,6 +363,7 @@
 			for (const c of caps) {
 				c.el.style.opacity = '';
 				c.el.style.translate = '';
+				c.el.style.top = '';
 			}
 			for (const t of traces) t.el.style.removeProperty('--t');
 			if (intro) {
@@ -391,11 +413,13 @@
 		const p = target ? Number(target.dataset.p) : 0;
 		const top = root.getBoundingClientRect().top + window.scrollY + p * window.innerHeight;
 		window.scrollTo({ top, behavior: 'smooth' });
+		// Focus goes where the link leads, so it does not stay on a link that fades away.
+		(target ?? root).focus({ preventScroll: true });
 		return true;
 	}
 </script>
 
-<section class="stage" class:live class:lit class:gone bind:this={stage} style:--len={LENGTH}>
+<section class="stage" class:live class:lit class:gone bind:this={stage} style:--len={LENGTH} tabindex="-1">
 	<div class="pin" bind:this={pin}>
 		<canvas bind:this={canvas} aria-hidden="true"></canvas>
 		<div class="track">
@@ -405,6 +429,7 @@
 					class="st st-{p.id}"
 					class:first={p.index === 0}
 					id={ANCHOR[p.id]}
+					tabindex="-1"
 					data-p={AT[p.index].toFixed(3)}
 					style:--c={p.c}
 					style:--fl="{(p.feather * 100).toFixed(1)}%"
@@ -476,6 +501,7 @@
 							</div>
 						{/if}
 					</div>
+					<span class="vh" role="img" aria-label={alt(p.id)}></span>
 					<div class="plate">
 						{#if p.index === 0}
 							<img
@@ -496,7 +522,7 @@
 							sizes={SIZES}
 							width="2864"
 							height="1618"
-							alt={alt(p.id)}
+							alt=""
 							loading={p.index === 0 ? 'eager' : 'lazy'}
 							fetchpriority={p.index === 0 ? 'high' : 'auto'}
 							decoding="async"
@@ -653,6 +679,11 @@
 	.cap .part,
 	.say .nw {
 		white-space: nowrap;
+	}
+	@media (max-width: 359.98px) {
+		.say .nw {
+			white-space: normal;
+		}
 	}
 	.cap p {
 		max-width: 25em;
@@ -914,6 +945,19 @@
 	.live.lit .plate {
 		opacity: 0;
 		visibility: hidden;
+	}
+	/* The picture's description, kept for screen readers whether the plate or the light draws it. */
+	.vh {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
+	}
+	.stage:focus,
+	.st:focus {
+		outline: none;
 	}
 	.live.gone .plate {
 		display: none;

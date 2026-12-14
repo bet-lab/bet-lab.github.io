@@ -105,6 +105,7 @@ export type Light = {
 export function createLight(
 	canvas: HTMLCanvasElement,
 	src: PlateSource,
+	/** The light can no longer draw (the context was lost, or a picture failed to load). */
 	onLost: () => void
 ): Light | null {
 	const gl = canvas.getContext('webgl', {
@@ -209,7 +210,13 @@ export function createLight(
 				slot.lit = texture(lit);
 				slot.dark = texture(dark);
 			})
-			.catch(() => {})
+			.catch(() => {
+				// A picture that cannot be had would be asked for again on every frame; hand the stage back
+				// to its still plates instead.
+				if (dead || token !== slot.token) return;
+				dead = true;
+				onLost();
+			})
 			.finally(() => {
 				if (token === slot.token) slot.loading = false;
 			});

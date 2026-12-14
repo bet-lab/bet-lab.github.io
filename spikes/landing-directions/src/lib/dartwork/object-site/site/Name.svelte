@@ -6,8 +6,11 @@
 
 	/** The breakable space between parts. */
 	const gap = ' ';
-	/** Each part keeps the "·" that follows it. */
-	const parts = $derived(text.split(' · ').map((part, i, all) => (i < all.length - 1 ? `${part} ·` : part)));
+	/** Each part keeps the "·" that follows it, joined by a no-break space so that a part allowed to
+	 *  break between its words still never starts a line with the "·". */
+	const parts = $derived(
+		text.split(' · ').map((part, i, all) => (i < all.length - 1 ? `${part} ·` : part))
+	);
 </script>
 
 <span
@@ -17,5 +20,11 @@
 <style>
 	.nw {
 		white-space: nowrap;
+	}
+	/* Under 360px the longest phrases are wider than the screen; there they break inside. */
+	@media (max-width: 359.98px) {
+		.nw {
+			white-space: normal;
+		}
 	}
 </style>

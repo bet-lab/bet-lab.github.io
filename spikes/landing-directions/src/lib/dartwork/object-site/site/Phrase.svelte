@@ -18,4 +18,10 @@
 	.nw {
 		white-space: nowrap;
 	}
+	/* Under 360px the longest phrases are wider than the screen; there they break inside. */
+	@media (max-width: 359.98px) {
+		.nw {
+			white-space: normal;
+		}
+	}
 </style>

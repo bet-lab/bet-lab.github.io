@@ -398,6 +398,7 @@
 	}
 	.panel li a {
 		display: grid;
+		grid-template-columns: minmax(0, 1fr);
 		gap: 12px;
 		color: var(--text-2);
 		font-size: 14.5px;
@@ -424,6 +425,29 @@
 	}
 	.field-name {
 		text-wrap: balance;
+	}
+	/* Under 1280px a column is narrower than "Model predictive control"; there a name breaks between
+	   its words as well as after its "·". */
+	@media (max-width: 1279.98px) {
+		.field-name :global(.nw) {
+			white-space: normal;
+		}
+	}
+	/* Under 1000px the lead column leaves the five columns narrower than "Thermodynamics"; the lead
+	   moves above them and they take the full width. */
+	@media (max-width: 999.98px) {
+		.panel-in {
+			grid-template-columns: minmax(0, 1fr);
+			gap: 22px;
+		}
+		.panel-lead {
+			flex-direction: row;
+			align-items: baseline;
+			gap: 24px;
+		}
+		.panel-lead p {
+			max-width: none;
+		}
 	}
 
 	/* ---- The sheet on a narrow screen. ---- */
