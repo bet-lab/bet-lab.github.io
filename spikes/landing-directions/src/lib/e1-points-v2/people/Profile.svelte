@@ -24,6 +24,7 @@
 	import { groupName } from '../people-kit/roster.js';
 	import { authorNames, keepUnits, venueUnits } from '../people-kit/words.js';
 	import Tied from '../people-kit/Tied.svelte';
+	import { frame, usePics } from './pic/pic.svelte.js';
 	import { HERE as here, PREFIX as prefix } from './here.js';
 
 	let { person }: { person: Person } = $props();
@@ -45,6 +46,7 @@
 		faculty ? Boolean(standing.affiliation || p.email) : Boolean(p.interest || areas.length || coauthors.length)
 	);
 	const areaName = (id: string) => topics.find((x) => x.id === id)?.name ?? '';
+	usePics();
 </script>
 
 <svelte:head>
@@ -57,7 +59,13 @@
 
 <article class="wrap page" data-page>
 	<header class={['band', { lone: !aside }]}>
-		<div class="pic" data-pic style:view-transition-name={picName(prefix, p.slug)}>
+		<div
+			class="pic"
+			data-pic
+			data-frame="head"
+			style:view-transition-name={picName(prefix, p.slug)}
+			{@attach frame}
+		>
 			{#if ph}<img {...ph} sizes="(max-width: 346px) 104px, (max-width: 500px) 30vw, (max-width: 937px) 150px, (max-width: 1100px) 16vw, (max-width: 1154px) 150px, (max-width: 1692px) 13vw, 220px" alt={p.name} decoding="async" />{/if}
 		</div>
 		<div class="who">
@@ -113,7 +121,7 @@
 										{@const qph = photoOf(q)}
 										<li>
 											<a href={site.to(`${here}${q.slug}/`)}>
-												<span class="mini">{#if qph}<img {...qph} sizes="32px" alt="" loading="lazy" decoding="async" />{/if}</span>
+												<span class="mini" data-frame="with" {@attach frame}>{#if qph}<img {...qph} sizes="32px" alt="" loading="lazy" decoding="async" />{/if}</span>
 												{q.name}
 											</a>
 										</li>
