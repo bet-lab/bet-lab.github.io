@@ -5,11 +5,6 @@ import type { PlateId } from './world.js';
 
 export const EMAIL = 'contact@dartwork.io';
 
-export const NAV = [
-	{ label: 'Fields', href: '#fields' },
-	{ label: 'About', href: '#path' }
-] as const;
-
 export type FieldId = 'mol' | 'heat' | 'forecast' | 'ml' | 'mpc';
 
 export type Field = {

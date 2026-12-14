@@ -1,6 +1,5 @@
 <script lang="ts">
-	// Who the company is. In full it carries the three working steps and a word on the open-source
-	// tools; short, it leaves the steps to the page on the way of working.
+	// Who the company is: the way of working in three steps, and a word on the open-source tools.
 	import { PAGE } from '../copy.js';
 	import ContactBlock from '../ContactBlock.svelte';
 	import Meta from '../Meta.svelte';
@@ -9,42 +8,27 @@
 	import Steps from '../Steps.svelte';
 	import { getSite } from '../nav.js';
 
-	let { short = false }: { short?: boolean } = $props();
-
 	const site = getSite();
 </script>
 
 <Meta title="About" description={PAGE.about.lede} />
 
-{#if short}
-	<PageHead title={PAGE.about.title} lede={PAGE.about.lede} plate="hero" />
-	<Section title="One method, carried through many fields.">
-		<div class="prose">
-			<p>{PAGE.about.body[0]}</p>
-			<p>
-				<a href={site.to('approach/')}>How an engagement runs</a>
-			</p>
-			<p class="place">{PAGE.about.place}</p>
-		</div>
-	</Section>
-{:else}
-	<PageHead title={PAGE.about.title} lede={PAGE.about.lede} plate="path" />
-	<Section title="One method, carried through many fields.">
-		<div class="prose">
-			<p>{PAGE.about.body[0]}</p>
-		</div>
-	</Section>
-	<Section title="How we work">
-		<Steps />
-	</Section>
-	<Section title="Open source">
-		<div class="prose">
-			<p>{PAGE.about.body[1]}</p>
-			<p><a href={site.to('works/')}>See the tools</a></p>
-			<p class="place">{PAGE.about.place}</p>
-		</div>
-	</Section>
-{/if}
+<PageHead title={PAGE.about.title} lede={PAGE.about.lede} plate="path" />
+<Section title="One method, carried through many fields.">
+	<div class="prose">
+		<p>{PAGE.about.body[0]}</p>
+	</div>
+</Section>
+<Section title="How we work">
+	<Steps />
+</Section>
+<Section title="Open source">
+	<div class="prose">
+		<p>{PAGE.about.body[1]}</p>
+		<p><a href={site.to('works/')}>See the tools</a></p>
+		<p class="place">{PAGE.about.place}</p>
+	</div>
+</Section>
 
 <div class="end"></div>
 

@@ -6,13 +6,8 @@
 	import { onNavigate } from '$app/navigation';
 	import Header from '../Header.svelte';
 	import Footer from '../Footer.svelte';
-	import { SITES, makeSite, setSite, type SiteId } from './nav.js';
 
-	let { site, children }: { site: SiteId; children: Snippet } = $props();
-
-	// The site is fixed for the life of the frame: each root mounts its own.
-	// svelte-ignore state_referenced_locally
-	setSite(makeSite(SITES[site]));
+	let { children }: { children: Snippet } = $props();
 
 	onNavigate((navigation) => {
 		if (

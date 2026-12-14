@@ -1,6 +1,6 @@
 <script lang="ts">
-	// The landing: the one stage along the beam. It stands the same under every arrangement of the
-	// site; the head line and the foot around it come from the frame.
+	// The landing: the one stage along the beam. The head line and the foot around it come from the
+	// frame.
 	import Stage from '../../Stage.svelte';
 
 	let stage = $state<ReturnType<typeof Stage>>();

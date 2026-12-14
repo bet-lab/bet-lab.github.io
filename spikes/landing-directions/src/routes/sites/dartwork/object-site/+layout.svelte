@@ -6,4 +6,4 @@
 	let { children }: { children: Snippet } = $props();
 </script>
 
-<Shell site="a">{@render children()}</Shell>
+<Shell>{@render children()}</Shell>

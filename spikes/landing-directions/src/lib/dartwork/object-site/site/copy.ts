@@ -85,16 +85,11 @@ export const PAGE = {
 			'The fields differ; the way of working does not. A problem is stated as a question, tested and computed until it has an answer, and then delivered in a form that keeps running after it is handed over.',
 			'Along the way we build tools for our own work, and publish some of them as open source.'
 		],
-		short: 'dartwork is a group of engineers and researchers. We take on engineering problems from many fields and work each one through to software and systems that run in the field.',
 		place: 'Dartwork Co., Ltd. is based in Seoul, South Korea.'
 	},
 	works: {
 		title: 'Tools we build and publish.',
 		lede: 'Two of the tools we use in our own work are open source. Anyone can read the code, use it and build on it.'
-	},
-	approach: {
-		title: 'From an open question to a running system.',
-		lede: 'Every engagement moves through the same three steps. Here is what you bring to each, what we do, and what you receive.'
 	},
 	contact: {
 		lede: 'Write to us with the problem as it is. We will read it and reply with what we would do next.'
@@ -117,41 +112,6 @@ export const STEP_DETAIL = [
 		bring: 'The environment it has to run in, and the people who will run it.',
 		do: 'Package the result as software or a system, test it in place, and hand it over.',
 		get: 'Software and systems running in the field, with what your team needs to keep them running.'
-	}
-] as const;
-
-export const ENGAGEMENTS = [
-	{
-		name: 'A study',
-		line: 'One question, answered: the work that supports the answer, and the answer itself.'
-	},
-	{
-		name: 'A build',
-		line: 'A model, a forecast or a controller, developed and delivered as software.'
-	},
-	{
-		name: 'Continued work',
-		line: 'A system we keep extending and running with you as conditions change.'
-	}
-] as const;
-
-/** What to send with a first message. */
-export const BRIEF = [
-	{
-		name: 'The question',
-		line: 'What you want to know or change, in your own words. It does not have to be precise yet.'
-	},
-	{
-		name: 'The data you have',
-		line: 'What is measured, how often, and in what form. Partial data is a fine place to start.'
-	},
-	{
-		name: 'Constraints',
-		line: 'Limits on equipment, safety or budget, and the systems the result has to work with.'
-	},
-	{
-		name: 'Timing',
-		line: 'When you need a first answer, and when the result has to run.'
 	}
 ] as const;
 
