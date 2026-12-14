@@ -35,6 +35,8 @@ type PlateSpec = {
 	wide?: [number, number];
 	/** The plate holds a row of separate pieces. */
 	pieces?: boolean;
+	/** Where the highest glass begins, from the top of the plate (0..1). */
+	top?: number;
 };
 
 const SPECS: PlateSpec[] = [
@@ -42,11 +44,11 @@ const SPECS: PlateSpec[] = [
 	// The five fields, from the scale of a molecule to that of a plant. a and b are where the beam
 	// meets the first and leaves the last glass (the turbines' towers; the tank's valve); the turbines
 	// are framed by the reach of their blades.
-	{ id: 'mol', gap: 0.85, a: 0.329, b: 0.671 },
-	{ id: 'heat', gap: 0.75, a: 0.273, b: 0.725 },
-	{ id: 'forecast', gap: 0.75, a: 0.344, b: 0.656, wide: [0.28, 0.72] },
-	{ id: 'ml', gap: 0.75, a: 0.307, b: 0.693 },
-	{ id: 'mpc', gap: 0.75, a: 0.251, b: 0.748 },
+	{ id: 'mol', gap: 0.85, a: 0.329, b: 0.671, top: 0.555 },
+	{ id: 'heat', gap: 0.75, a: 0.273, b: 0.725, top: 0.601 },
+	{ id: 'forecast', gap: 0.75, a: 0.344, b: 0.656, wide: [0.28, 0.72], top: 0.399 },
+	{ id: 'ml', gap: 0.75, a: 0.307, b: 0.693, top: 0.621 },
+	{ id: 'mpc', gap: 0.75, a: 0.251, b: 0.748, top: 0.589 },
 	{ id: 'path', gap: 0.87, a: 0.148, b: 0.852, pieces: true },
 	{ id: 'end', gap: 0.93, a: 0.21, b: 0.45, wide: [0.245, 0.725] }
 ];
@@ -61,6 +63,8 @@ export type Plate = {
 	exit: number;
 	/** Width of the soft left edge that blends this plate over the one before it (0..1). */
 	feather: number;
+	/** Where the highest glass begins, from the top of the plate (0..1), where it is known. */
+	top?: number;
 };
 
 let at = 0;
@@ -72,7 +76,8 @@ export const PLATES: Plate[] = SPECS.map((spec, index) => {
 		c: at,
 		entry: at - 0.5 + spec.a,
 		exit: at - 0.5 + spec.b,
-		feather: index === 0 ? 0 : 1 - spec.gap
+		feather: index === 0 ? 0 : 1 - spec.gap,
+		top: spec.top
 	};
 });
 

@@ -194,10 +194,14 @@ export function createLight(
 			image.onerror = () => reject(new Error(src));
 			image.src = src;
 		});
-	/** Each picture is kept at two widths; where the one asked for cannot be had, the other is tried once. */
-	const fetchPlate = (id: PlateId, kind: 'lit' | 'dark', width: number) => {
+	/** Each picture is kept at two widths; where the one asked for cannot be had, the other is tried
+	 *  once, unless the request is no longer wanted by then. */
+	const fetchPlate = (id: PlateId, kind: 'lit' | 'dark', width: number, wanted: () => boolean) => {
 		const other = kind === 'lit' ? (width === 2864 ? 1912 : 2864) : width === 1912 ? 1280 : 1912;
-		return fetchImage(src(id, kind, width)).catch(() => fetchImage(src(id, kind, other)));
+		return fetchImage(src(id, kind, width)).catch((error: unknown) => {
+			if (!wanted()) throw error;
+			return fetchImage(src(id, kind, other));
+		});
 	};
 
 	const load = (index: number) => {
@@ -206,9 +210,10 @@ export function createLight(
 		slot.loading = true;
 		const token = ++slot.token;
 		const id = PLATES[index].id;
+		const wanted = () => !dead && token === slot.token;
 		Promise.all([
-			fetchPlate(id, 'lit', litWidth),
-			fetchPlate(id, 'dark', darkWidth)
+			fetchPlate(id, 'lit', litWidth, wanted),
+			fetchPlate(id, 'dark', darkWidth, wanted)
 		])
 			.then(([lit, dark]) => {
 				if (dead || token !== slot.token) return;

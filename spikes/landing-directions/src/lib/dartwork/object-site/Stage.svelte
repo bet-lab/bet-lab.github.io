@@ -98,11 +98,32 @@
 		// - On a narrow screen the camera can carry a field's caption off the left edge while it rests
 		//   on the piece; the caption then holds at the margin, by no more than the camera moves during
 		//   the rest, and leaves with its glass when the camera moves on.
-		// - On a wide screen that is nearly square, a working step lit while the camera crosses the
-		//   path can reach a little past the right edge; it holds inside the margin, by no more than two
-		//   margins, so it never drifts far from its glass or onto the step before it.
+		// - On a wide screen a caption that would reach past the right edge holds inside the margin: a
+		//   field's caption, alone in its scene, by up to its own width; a working step, lit while the
+		//   camera crosses the path, by no more than two margins, so it never drifts onto the step
+		//   before it.
 		// - On any screen a caption fades out across the margin as it nears either edge, rather than
 		//   being cut by it.
+		// - On a short wide screen a field's caption set high on the wall (the molecule's) comes down to
+		//   stand clear of the words above it, where the room over its glass allows. Where it does not
+		//   (the turbines reach nearly to the words), the words give way while the caption runs into
+		//   them, and come back once it has gone.
+		type Line = { top: number; bottom: number; right: number };
+		type Say = {
+			el: HTMLElement;
+			first: number;
+			last: number;
+			side: number;
+			shown: number;
+			moved: number;
+			/** Its lines: tops and bottoms in the stage, right ends from its own left edge. */
+			lines: Line[];
+		};
+		const says: Say[] = Array.from(box.querySelectorAll<HTMLElement>('[data-say]')).map((el) => {
+			const [first, last] = el.dataset.say!.split(',').map(Number);
+			return { el, first, last, side: Number(el.dataset.side ?? 0), shown: -1, moved: NaN, lines: [] };
+		});
+		const sayOf = (el: HTMLElement | null) => says.find((s) => s.el === el) ?? null;
 		const caps = Array.from(box.querySelectorAll<HTMLElement>('[data-on]')).map((el) => ({
 			el,
 			x: Number(el.dataset.on),
@@ -110,12 +131,13 @@
 			index: el.dataset.plate === undefined ? -1 : Number(el.dataset.plate),
 			width: 0,
 			shown: -1,
-			moved: 0
+			moved: 0,
+			/** Left edge on the screen. */
+			l: 0,
+			/** The words above it, and how far right their lines reach where they share its height. */
+			say: null as Say | null,
+			reach: NaN
 		}));
-		const says = Array.from(box.querySelectorAll<HTMLElement>('[data-say]')).map((el) => {
-			const [first, last] = el.dataset.say!.split(',').map(Number);
-			return { el, first, last, side: Number(el.dataset.side ?? 0), shown: -1, moved: NaN };
-		});
 
 		// The light draws the past and the plan as it crosses the glass (up to 1/tail). Once it has
 		// left the glass, the next reading arrives on its own clock (the rest, up to 1), so it is seen
@@ -134,6 +156,7 @@
 		const close = box.querySelector<HTMLElement>('.say.close');
 		const fieldSay = box.querySelector<HTMLElement>('.st-mol .say');
 		const pathSay = box.querySelector<HTMLElement>('.st-path .say');
+		for (const c of caps) c.say = sayOf(c.index >= 0 ? fieldSay : pathSay);
 		let introShown = -1;
 		// The narrow layout is the CSS's (max-aspect-ratio: 9077/10000); the same query decides here,
 		// so the script never places a caption for one layout while the CSS draws the other.
@@ -143,6 +166,8 @@
 		let dead = false;
 		let timers: ReturnType<typeof setTimeout>[] = [];
 		let light: Light | null = createLight(surface, plateSrc, () => {
+			// A second loss (a picture after the context, or the other way round) changes nothing.
+			if (dead) return;
 			dead = true;
 			fell = gone;
 			lit = false;
@@ -176,13 +201,40 @@
 			// that are showing, which leaves them clear of the glass.
 			const floor = f.h - (f.pt + f.hp * 0.985) - 12;
 			const tight = thin && caps.some((c) => c.el.offsetHeight > floor);
-			const under = (say: HTMLElement | null) =>
-				say ? say.getBoundingClientRect().bottom - box.getBoundingClientRect().top + 24 : 0;
-			const fieldTop = tight ? under(fieldSay) : 0;
-			const stepTop = tight ? under(pathSay) : 0;
+			const boxTop = box.getBoundingClientRect().top;
+			const under = (say: HTMLElement | null) => (say ? say.getBoundingClientRect().bottom - boxTop + 24 : 0);
+			const fieldTop = under(fieldSay);
+			const stepTop = under(pathSay);
 			for (const c of caps) {
-				const top = !tight ? '' : `${Math.round(c.index >= 0 ? fieldTop : stepTop)}px`;
+				let top = '';
+				if (tight) top = `${Math.round(c.index >= 0 ? fieldTop : stepTop)}px`;
+				else if (!thin && c.index >= 0 && PLATES[c.index].top !== undefined) {
+					c.el.style.top = '';
+					c.el.style.bottom = '';
+					const r = c.el.getBoundingClientRect();
+					const need = fieldTop - (r.top - boxTop);
+					const room = f.pt + f.hp * PLATES[c.index].top! - 24 - (r.bottom - boxTop);
+					const down = Math.min(need, room);
+					if (down > 0) top = `${Math.round(r.top - boxTop + down)}px`;
+				}
 				if (c.el.style.top !== top) c.el.style.top = top;
+				const bottom = top && !thin ? 'auto' : '';
+				if (c.el.style.bottom !== bottom) c.el.style.bottom = bottom;
+			}
+			for (const s of says) {
+				const left = s.el.getBoundingClientRect().left;
+				const range = document.createRange();
+				range.selectNodeContents(s.el);
+				s.lines = Array.from(range.getClientRects())
+					.filter((q) => q.width > 0)
+					.map((q) => ({ top: q.top - boxTop, bottom: q.bottom - boxTop, right: q.right - left }));
+			}
+			for (const c of caps) {
+				const r = c.el.getBoundingClientRect();
+				const top = r.top - boxTop;
+				const bottom = r.bottom - boxTop;
+				const meet = (c.say?.lines ?? []).filter((q) => q.bottom > top && q.top < bottom);
+				c.reach = meet.length ? Math.max(...meet.map((q) => q.right)) : NaN;
 			}
 			// On a narrow screen, the closing words go below the glass only where they fit there.
 			if (close) {
@@ -230,10 +282,12 @@
 					if (thin && c.index >= 0) {
 						const s = sc.stops[c.index];
 						shift = Math.round(clamp(gutter - home, 0, (s.to - s.from) * f.wp) * 10) / 10;
-					} else if (!thin && c.index < 0) {
-						shift = Math.round(clamp(f.w - gutter - (home + c.width), -2 * gutter, 0) * 10) / 10;
+					} else if (!thin) {
+						const most = c.index < 0 ? 2 * gutter : c.width;
+						shift = Math.round(clamp(f.w - gutter - (home + c.width), -most, 0) * 10) / 10;
 					}
 					const l = home + shift;
+					c.l = l;
 					// Gone by the time its box reaches the edge of the screen.
 					const over = Math.max(gutter - l, l + c.width - (f.w - gutter), 0);
 					o *= 1 - ease(0, gutter, over);
@@ -269,6 +323,12 @@
 						const end = sc.stops[s.last];
 						o *= 1 - ease(mix(end.to, after.from, 0.1), mix(end.to, after.from, 0.38), cam);
 					}
+					const want = wide && s.side ? f.w * s.side : gutter;
+					// Gone by the time a caption at its height reaches the end of its lines, across half a margin.
+					for (const c of caps) {
+						if (c.say !== s || Number.isNaN(c.reach)) continue;
+						o *= 1 - ease(0, gutter / 2, want + c.reach + gutter / 2 - c.l) * c.shown;
+					}
 					o = Math.round(o * 100) / 100;
 					if (o !== s.shown) {
 						s.shown = o;
@@ -277,7 +337,6 @@
 					}
 					// Statements hold their place on the stage while the wall moves behind them.
 					const home = f.w / 2 + (PLATES[s.first].c - 0.5 - cam) * f.wp;
-					const want = wide && s.side ? f.w * s.side : gutter;
 					const shift = Math.round((want - home) * 10) / 10;
 					if (shift !== s.moved) {
 						s.moved = shift;
@@ -348,7 +407,8 @@
 
 		resize();
 		sizer.observe(box);
-		if (close) sizer.observe(close);
+		// The words and captions are measured in their own type, which can arrive after the first layout.
+		for (const el of [close, fieldSay, pathSay, ...caps.map((c) => c.el)]) if (el) sizer.observe(el);
 		watcher.observe(root);
 		document.addEventListener('visibilitychange', visibility);
 		box.addEventListener('pointermove', move);
@@ -375,6 +435,7 @@
 				c.el.style.opacity = '';
 				c.el.style.translate = '';
 				c.el.style.top = '';
+				c.el.style.bottom = '';
 			}
 			for (const t of traces) t.el.style.removeProperty('--t');
 			if (intro) {
