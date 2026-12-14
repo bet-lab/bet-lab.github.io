@@ -115,11 +115,11 @@
 		// - On any screen a caption fades out across the margin as it nears either edge, rather than
 		//   being cut by it.
 		// - On a short wide screen a caption set high on the wall comes down to stand clear of the words
-		//   above it, where the room over its glass allows it to do so wholly; the working steps come down
-		//   as one row. Where a field's caption cannot (the turbines reach nearly to the words), the words
+		//   above it, as far as the room over its glass allows; the working steps come down as one row.
+		//   Where a field's caption still meets them (the turbines reach nearly to the words), the words
 		//   give way while it runs into them and are gone before it shows; they come back once it has
-		//   gone. A working step that cannot gives way instead, since the words carry the links to the
-		//   open-source tools.
+		//   gone. A working step that still meets them gives way instead, since the words carry the
+		//   links to the open-source tools.
 		type Line = { top: number; bottom: number; right: number };
 		type Say = {
 			el: HTMLElement;
@@ -228,14 +228,16 @@
 				if (c.el.style.bottom !== '') c.el.style.bottom = '';
 			}
 			if (!thin) {
-				// Down by as much as clears the words, or not at all; 16px stays between it and its glass.
+				// Down to 24px under the words, as far as the room over its glass allows (16px stays between
+				// it and its glass). Where that room leaves less than 12px under the words, it stays put and
+				// gives way instead.
 				const lower = (group: typeof caps, want: number, glass: number | undefined) => {
 					if (group.length === 0 || glass === undefined) return;
 					const rects = group.map((c) => c.el.getBoundingClientRect());
 					const top = Math.min(...rects.map((r) => r.top)) - boxTop;
 					const bottom = Math.max(...rects.map((r) => r.bottom)) - boxTop;
-					const down = want - top;
-					if (down <= 0 || bottom + down > f.pt + f.hp * glass - 16) return;
+					const down = Math.min(want - top, f.pt + f.hp * glass - 16 - bottom);
+					if (down <= 0 || want - top - down > 12) return;
 					group.forEach((c, k) => {
 						c.el.style.top = `${Math.round(rects[k].top - boxTop + down)}px`;
 						c.el.style.bottom = 'auto';
@@ -454,7 +456,7 @@
 		box.addEventListener('focusin', focus);
 		start();
 
-		return () => {
+		return (final: boolean) => {
 			stop();
 			for (const t of timers) clearTimeout(t);
 			timers = [];
@@ -464,7 +466,9 @@
 			box.removeEventListener('pointermove', move);
 			box.removeEventListener('pointerleave', leave);
 			box.removeEventListener('focusin', focus);
-			light?.destroy();
+			// The canvas is drawn on again if the stage comes back from the still page; its context is let go
+			// only when the stage itself goes.
+			light?.destroy(final);
 			light = null;
 			box.style.removeProperty('--tx');
 			cut(box, null);
@@ -504,24 +508,24 @@
 		const still = () =>
 			reduce.matches || short.matches || !holdsWords(document.documentElement.clientWidth, window.innerHeight);
 		let mode: boolean | null = null;
-		let teardown = () => {};
-		const setup = () => {
+		let teardown: (final: boolean) => void = () => {};
+		// One window change can be heard twice (a resize, then the height query it crossed); the layout is
+		// set up again only when the answer changes.
+		const check = () => {
+			if (still() === mode) return;
 			mode = still();
-			teardown();
+			teardown(false);
 			teardown = mode ? runStill(root) : runLive(root, box, surface);
 		};
-		const resized = () => {
-			if (still() !== mode) setup();
-		};
-		setup();
-		reduce.addEventListener('change', setup);
-		short.addEventListener('change', setup);
-		window.addEventListener('resize', resized);
+		check();
+		reduce.addEventListener('change', check);
+		short.addEventListener('change', check);
+		window.addEventListener('resize', check);
 		return () => {
-			reduce.removeEventListener('change', setup);
-			short.removeEventListener('change', setup);
-			window.removeEventListener('resize', resized);
-			teardown();
+			reduce.removeEventListener('change', check);
+			short.removeEventListener('change', check);
+			window.removeEventListener('resize', check);
+			teardown(true);
 		};
 	});
 

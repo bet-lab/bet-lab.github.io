@@ -99,7 +99,9 @@ export type Light = {
 	resize(width: number, height: number): void;
 	/** Fetch the remaining pictures so later plates are in the cache before they are needed. */
 	warm(): void;
-	destroy(): void;
+	/** Free what the light holds. With `release`, the context is given up too; without it, the canvas can be
+	 *  drawn on again by a new light. */
+	destroy(release: boolean): void;
 };
 
 export function createLight(
@@ -115,7 +117,8 @@ export function createLight(
 		stencil: false,
 		powerPreference: 'high-performance'
 	});
-	if (!gl) return null;
+	// A context lost for good (by the browser, not given back) cannot draw; the stage shows its pictures.
+	if (!gl || gl.isContextLost()) return null;
 
 	const compile = (type: number, source: string) => {
 		const shader = gl.createShader(type)!;
@@ -323,7 +326,7 @@ export function createLight(
 			}
 		},
 
-		destroy() {
+		destroy(release) {
 			dead = true;
 			canvas.removeEventListener('webglcontextlost', lost);
 			for (const p of PLATES) unload(p.index);
@@ -331,7 +334,7 @@ export function createLight(
 			gl.deleteShader(vs);
 			gl.deleteShader(fs);
 			gl.deleteProgram(program);
-			gl.getExtension('WEBGL_lose_context')?.loseContext();
+			if (release) gl.getExtension('WEBGL_lose_context')?.loseContext();
 		}
 	};
 }
