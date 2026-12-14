@@ -66,7 +66,7 @@
 		margin-top: 10px;
 		color: var(--text-2);
 		line-height: 1.5;
-		text-wrap: pretty;
+		text-wrap: balance;
 	}
 	a:hover .name {
 		text-decoration-color: rgb(255 244 230 / 0.6);

@@ -43,7 +43,7 @@
 		color: var(--text-2);
 		font-size: clamp(17px, 1.35vw, 19px);
 		line-height: 1.55;
-		text-wrap: pretty;
+		text-wrap: balance;
 	}
 	.prose p:first-child {
 		color: var(--text);

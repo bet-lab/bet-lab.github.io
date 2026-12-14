@@ -6,6 +6,8 @@
 	import { pictureOf, plateSrc } from './media.js';
 	import { createLight, type Light } from './light.js';
 	import Trace from './Trace.svelte';
+	import { CLOSING } from './site/copy.js';
+	import Phrase from './site/Phrase.svelte';
 	import { LENGTH, PLATES, frame, script, type Frame, type PlateId, type Script } from './world.js';
 
 	const AT = script(0.45).stops.map((s) => (s.arrive + s.leave) / 2);
@@ -410,7 +412,7 @@
 					<div class="words">
 						{#if p.id === 'hero'}
 							<div class="intro">
-								<h1>From an open question to a running system.</h1>
+								<h1><Phrase text="From an open|question|to a running system." /></h1>
 								<p class="lede">
 									Bring the problem as it is, from any field of engineering. We turn it into results
 									that work in the field.
@@ -444,10 +446,13 @@
 								<h2>Research made faster by AI, delivered as verified results.</h2>
 								<p class="src">
 									Open source:
-									<a href={TOOLS[0].href} rel="noopener">{TOOLS[0].name}</a>
-									({TOOLS[0].license}) and
-									<a href={TOOLS[1].href} rel="noopener">{TOOLS[1].name}</a>
-									({TOOLS[1].license}).
+									<span class="nw"
+										><a href={TOOLS[0].href} rel="noopener">{TOOLS[0].name}</a> ({TOOLS[0].license})</span
+									>
+									and
+									<span class="nw"
+										><a href={TOOLS[1].href} rel="noopener">{TOOLS[1].name}</a> ({TOOLS[1].license}).</span
+									>
 								</p>
 							</div>
 							<ol class="steps">
@@ -465,9 +470,7 @@
 							</ol>
 						{:else if p.id === 'end'}
 							<div class="say close" data-say="7,7" data-side="0.49">
-								<h2>
-									The problem does not have to be defined yet. We start with you, from defining it.
-								</h2>
+								<h2><Phrase text={CLOSING} /></h2>
 								<p class="mail"><a href={`mailto:${EMAIL}`}>{EMAIL}</a></p>
 								<p class="note">We typically respond within 2 business days.</p>
 							</div>
@@ -619,7 +622,7 @@
 		font-weight: 400;
 		line-height: 1.5;
 		letter-spacing: 0;
-		text-wrap: pretty;
+		text-wrap: balance;
 	}
 	.say .mail {
 		margin-top: clamp(18px, 3cqh, 28px);
@@ -647,7 +650,8 @@
 		line-height: 1.15;
 		letter-spacing: -0.018em;
 	}
-	.cap .part {
+	.cap .part,
+	.say .nw {
 		white-space: nowrap;
 	}
 	.cap p {
@@ -656,7 +660,7 @@
 		color: var(--text-2);
 		font-size: clamp(15px, 1.2cqw, 17px);
 		line-height: 1.5;
-		text-wrap: pretty;
+		text-wrap: balance;
 	}
 	.steps .cap h3 {
 		font-size: clamp(17px, 1.5cqw, 21px);
@@ -752,6 +756,10 @@
 	}
 	/* A band of plates shorter than the screen fades into the wall above and the floor below. */
 	@media (max-aspect-ratio: 9077/10000) {
+		/* "to a running system." keeps one line at 360px by reaching half a margin to the right. */
+		.intro h1 {
+			margin-right: calc(-0.5 * var(--gutter));
+		}
 		.plate {
 			-webkit-mask-image: linear-gradient(to bottom, transparent, #000 16%, #000 80%, transparent);
 			mask-image: linear-gradient(to bottom, transparent, #000 16%, #000 80%, transparent);

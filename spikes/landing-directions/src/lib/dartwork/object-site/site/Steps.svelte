@@ -63,7 +63,7 @@
 		color: var(--text-2);
 		font-size: 16px;
 		line-height: 1.5;
-		text-wrap: pretty;
+		text-wrap: balance;
 	}
 
 	/* In full: one step under another, its three parts across. */
@@ -103,7 +103,7 @@
 		color: var(--text);
 		font-size: 16px;
 		line-height: 1.5;
-		text-wrap: pretty;
+		text-wrap: balance;
 	}
 
 	@media (max-width: 859.98px) {

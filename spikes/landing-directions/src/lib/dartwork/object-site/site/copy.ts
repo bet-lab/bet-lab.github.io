@@ -73,13 +73,16 @@ export const FIELD_DETAIL: Record<FieldId, FieldDetail> = {
 	}
 };
 
+/** The closing words, in phrases: "|" marks where a line may break (see Phrase.svelte). */
+export const CLOSING = 'The problem|does not have|to be defined yet.|We start with you,|from defining it.';
+
 export const PAGE = {
 	fields: {
 		title: 'One method, carried through many fields.',
 		lede: 'These are the fields we take problems on in. Whatever the field, a problem is carried the same way, from the question to a system that runs.'
 	},
 	about: {
-		title: 'Engineers and researchers who carry a problem to the field.',
+		title: 'Engineers|and researchers|who carry a problem|to the field.',
 		lede: 'dartwork takes on engineering problems from many fields and works each one through to software and systems that run where they are needed.',
 		body: [
 			'The fields differ; the way of working does not. A problem is stated as a question, tested and computed until it has an answer, and then delivered in a form that keeps running after it is handed over.',

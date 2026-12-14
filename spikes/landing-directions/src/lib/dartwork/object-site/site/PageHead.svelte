@@ -5,6 +5,7 @@
 	import type { PlateId } from '../world.js';
 	import Crop, { BAND, describe, type Focus } from './Crop.svelte';
 	import Name from './Name.svelte';
+	import Phrase from './Phrase.svelte';
 	import Strip from './Strip.svelte';
 
 	let {
@@ -17,6 +18,7 @@
 		field = false,
 		children
 	}: {
+		/** May mark with "|" where the title breaks (Phrase.svelte). */
 		title: string;
 		lede?: string;
 		/** The page above this one, named over the title. */
@@ -37,7 +39,7 @@
 			<p class="crumb"><a href={crumb.href}>{crumb.label}</a></p>
 		{/if}
 		<h1 class:field>
-			{#if field}<Name text={title} />{:else}{title}{/if}
+			{#if field}<Name text={title} />{:else}<Phrase text={title} />{/if}
 		</h1>
 		{#if lede}<p class="lede">{lede}</p>{/if}
 		{@render children?.()}
@@ -90,7 +92,8 @@
 	}
 	h1.field {
 		max-width: none;
-		font-size: clamp(30px, 5vw, 72px);
+		/* The longest name ("Model predictive control") stays on one line at 360px. */
+		font-size: clamp(28px, 5vw, 72px);
 	}
 	.lede {
 		max-width: 33em;
@@ -98,7 +101,7 @@
 		color: var(--text-2);
 		font-size: clamp(17px, 1.45vw, 20px);
 		line-height: 1.5;
-		text-wrap: pretty;
+		text-wrap: balance;
 	}
 	.band {
 		--r: 2.4;

@@ -2,6 +2,8 @@
 	// How to reach the company: the closing words of a page, the address and when to expect an
 	// answer. With `page`, it is the body of the Contact page itself rather than the close of another.
 	import { EMAIL } from '../content.js';
+	import { CLOSING } from './copy.js';
+	import Phrase from './Phrase.svelte';
 
 	let { page = false }: { page?: boolean } = $props();
 </script>
@@ -9,7 +11,7 @@
 <section class="contact" class:page aria-labelledby={page ? undefined : 'dw-contact-title'}>
 	<div class="reach">
 		{#if !page}
-			<h2 id="dw-contact-title">The problem does not have to be defined yet. We start with you, from defining it.</h2>
+			<h2 id="dw-contact-title"><Phrase text={CLOSING} /></h2>
 		{/if}
 		<p class="mail"><a href={`mailto:${EMAIL}`}>{EMAIL}</a></p>
 		<p class="note">We typically respond within 2 business days.</p>

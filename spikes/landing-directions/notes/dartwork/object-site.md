@@ -49,6 +49,18 @@ O1 v2의 대본을 따른다. 여는 화면의 유리 막대 → 분야 다섯 �
 - 쪽 사이의 이동은 짧은 페이드로 넘어간다(모션 줄이기에서는 바로 바뀐다). 모든 쪽 끝에 같은 연락 구역과 전체 폭의
   사이트맵 발치가 선다(Contact 쪽은 연락 구역이 본문이다).
 
+## 줄바꿈
+
+- 두 줄 넘게 갈 수 있는 제목은 뜻의 마디로 묶는다(`site/Phrase.svelte`, 문구 안의 `|`가 끊어도 되는 자리). 닫는 말은
+  `The problem | does not have | to be defined yet. | We start with you, | from defining it.`, 랜딩의 첫 제목은
+  `From an open | question | to a running system.`, About 제목은 `Engineers | and researchers | who carry a problem |
+  to the field.` 휴대폰에서 줄이 늘어도 마디 가운데서는 끊기지 않는다.
+- 랜딩 첫 제목의 끝 마디는 360px에서 4px 모자라, 좁은 화면에서만 제목이 오른쪽 여백의 절반까지 들어간다.
+- 분야 이름은 `·` 사이에서만 끊긴다. 가장 긴 이름("Model predictive control")이 360px에서 한 줄에 서도록 분야 쪽
+  제목의 가장 작은 크기를 28px로 두었고, Fields 띠의 칸은 좁은 화면에서 화면 폭의 45 %다.
+- 두세 줄짜리 짧은 글(쪽 머리의 한 줄, 분야 목록의 한 줄, 걸음의 설명, 맡는 문제 · 받는 것, 랜딩 캡션)은 줄 길이를
+  고르게 맞춘다(`text-wrap: balance`).
+
 ## 글의 출처
 
 - 기존 자료 그대로: 분야 다섯의 이름, 닫는 말, 메일 주소, 답신 기한 한 줄, 법인명과 도시, 오픈소스 둘의 이름 · 라이선스 ·

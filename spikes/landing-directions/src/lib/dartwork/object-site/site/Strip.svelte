@@ -76,10 +76,11 @@
 		outline-offset: 2px;
 		border-radius: 2px;
 	}
-	/* On a narrow screen the row scrolls sideways under the finger. */
+	/* On a narrow screen the row scrolls sideways under the finger. Each window is wide enough for
+	   "Probabilistic forecasting" on one line at 360px. */
 	@media (max-width: 859.98px) {
 		.strip {
-			grid-template-columns: repeat(5, 40vw);
+			grid-template-columns: repeat(5, 45vw);
 			overflow-x: auto;
 			scroll-snap-type: x mandatory;
 			scrollbar-width: none;
@@ -96,7 +97,7 @@
 		}
 		.name {
 			font-size: 13.5px;
-			padding: 0 6px;
+			padding: 0 4px;
 		}
 	}
 	@media (prefers-reduced-motion: reduce) {

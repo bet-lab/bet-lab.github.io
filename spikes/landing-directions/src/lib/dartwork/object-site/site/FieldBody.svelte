@@ -50,7 +50,7 @@
 		color: var(--text-2);
 		font-size: 16px;
 		line-height: 1.5;
-		text-wrap: pretty;
+		text-wrap: balance;
 	}
 	li:last-child {
 		border-bottom: 0;
