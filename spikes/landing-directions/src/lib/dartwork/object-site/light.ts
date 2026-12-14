@@ -6,7 +6,7 @@
 // it is made to breathe a little and to brighten near the pointer.
 
 import type { PlateSource } from './media.js';
-import { BEAM, PLATES, SOFT, type Frame } from './world.js';
+import { BEAM, PLATES, SOFT, type Frame, type PlateId } from './world.js';
 
 const INK: [number, number, number] = [0x1e / 255, 0x1b / 255, 0x1a / 255];
 
@@ -194,6 +194,11 @@ export function createLight(
 			image.onerror = () => reject(new Error(src));
 			image.src = src;
 		});
+	/** Each picture is kept at two widths; where the one asked for cannot be had, the other is tried once. */
+	const fetchPlate = (id: PlateId, kind: 'lit' | 'dark', width: number) => {
+		const other = kind === 'lit' ? (width === 2864 ? 1912 : 2864) : width === 1912 ? 1280 : 1912;
+		return fetchImage(src(id, kind, width)).catch(() => fetchImage(src(id, kind, other)));
+	};
 
 	const load = (index: number) => {
 		const slot = slots[index];
@@ -202,8 +207,8 @@ export function createLight(
 		const token = ++slot.token;
 		const id = PLATES[index].id;
 		Promise.all([
-			fetchImage(src(id, 'lit', litWidth)),
-			fetchImage(src(id, 'dark', darkWidth))
+			fetchPlate(id, 'lit', litWidth),
+			fetchPlate(id, 'dark', darkWidth)
 		])
 			.then(([lit, dark]) => {
 				if (dead || token !== slot.token) return;

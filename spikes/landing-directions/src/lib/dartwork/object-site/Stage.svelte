@@ -35,6 +35,8 @@
 	let live = $state(false);
 	let lit = $state(false);
 	let gone = $state(false);
+	/** The still plates came back after the light had taken over; they return without an entrance. */
+	let fell = $state(false);
 
 	const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 	const ease = (a: number, b: number, v: number) => {
@@ -92,11 +94,14 @@
 		let sc: Script = script(f.hv);
 		let header = headerHeight(root);
 
-		// Captions stand on the wall at `data-left` (world). Where the stage is a narrow band:
-		// - the camera can carry a field's caption off the left edge while it rests on the piece; the
-		//   caption then holds at the margin, by no more than the camera moves during the rest, and
-		//   leaves with its glass when the camera moves on;
-		// - a caption fades out across the margin as it nears either edge of the screen, rather than
+		// Captions stand on the wall at `data-left` (world).
+		// - On a narrow screen the camera can carry a field's caption off the left edge while it rests
+		//   on the piece; the caption then holds at the margin, by no more than the camera moves during
+		//   the rest, and leaves with its glass when the camera moves on.
+		// - On a wide screen that is nearly square, a working step lit while the camera crosses the
+		//   path can reach a little past the right edge; it holds inside the margin, by no more than two
+		//   margins, so it never drifts far from its glass or onto the step before it.
+		// - On any screen a caption fades out across the margin as it nears either edge, rather than
 		//   being cut by it.
 		const caps = Array.from(box.querySelectorAll<HTMLElement>('[data-on]')).map((el) => ({
 			el,
@@ -130,11 +135,16 @@
 		const fieldSay = box.querySelector<HTMLElement>('.st-mol .say');
 		const pathSay = box.querySelector<HTMLElement>('.st-path .say');
 		let introShown = -1;
+		// The narrow layout is the CSS's (max-aspect-ratio: 9077/10000); the same query decides here,
+		// so the script never places a caption for one layout while the CSS draws the other.
+		const narrow = window.matchMedia('(max-aspect-ratio: 9077/10000)');
+		let thin = narrow.matches;
 
 		let dead = false;
 		let timers: ReturnType<typeof setTimeout>[] = [];
 		let light: Light | null = createLight(surface, plateSrc, () => {
 			dead = true;
+			fell = gone;
 			lit = false;
 			gone = false;
 			for (const t of timers) clearTimeout(t);
@@ -154,17 +164,18 @@
 
 		const resize = () => {
 			f = frame(box.clientWidth, box.clientHeight);
+			thin = narrow.matches;
 			sc = script(f.hv);
 			header = headerHeight(root);
 			const dpr = Math.min(window.devicePixelRatio || 1, 2);
 			light?.resize(Math.round(f.w * dpr), Math.round(f.h * dpr));
 			lastCam = NaN;
 			for (const c of caps) c.width = c.el.offsetWidth;
-			// Under a band, captions stand on the floor under the glass only where they fit there. Where
-			// the band is nearly as tall as the screen, they go up onto the wall instead, under the words
+			// On a narrow screen, captions stand on the floor under the glass only where they fit there. Where
+			// the glass is nearly as tall as the screen, they go up onto the wall instead, under the words
 			// that are showing, which leaves them clear of the glass.
 			const floor = f.h - (f.pt + f.hp * 0.985) - 12;
-			const tight = f.band === 1 && caps.some((c) => c.el.offsetHeight > floor);
+			const tight = thin && caps.some((c) => c.el.offsetHeight > floor);
 			const under = (say: HTMLElement | null) =>
 				say ? say.getBoundingClientRect().bottom - box.getBoundingClientRect().top + 24 : 0;
 			const fieldTop = tight ? under(fieldSay) : 0;
@@ -173,10 +184,10 @@
 				const top = !tight ? '' : `${Math.round(c.index >= 0 ? fieldTop : stepTop)}px`;
 				if (c.el.style.top !== top) c.el.style.top = top;
 			}
-			// Under a band, the closing words go below the glass only where they fit there.
+			// On a narrow screen, the closing words go below the glass only where they fit there.
 			if (close) {
 				const room = f.h - (f.pt + f.hp * 0.985) - 16;
-				if (f.band === 1 && close.offsetHeight > room) close.dataset.high = '';
+				if (thin && close.offsetHeight > room) close.dataset.high = '';
 				else delete close.dataset.high;
 			}
 		};
@@ -215,17 +226,17 @@
 				for (const c of caps) {
 					let o = ease(c.x - 0.02, c.x + 0.06, head);
 					let shift = 0;
-					if (f.band === 1) {
-						const home = f.w / 2 + (c.left - cam) * f.wp;
-						if (c.index >= 0) {
-							const s = sc.stops[c.index];
-							shift = Math.round(clamp(gutter - home, 0, (s.to - s.from) * f.wp) * 10) / 10;
-						}
-						const l = home + shift;
-						// Gone by the time its box reaches the edge of the screen.
-						const over = Math.max(gutter - l, l + c.width - (f.w - gutter), 0);
-						o *= 1 - ease(0, gutter, over);
+					const home = f.w / 2 + (c.left - cam) * f.wp;
+					if (thin && c.index >= 0) {
+						const s = sc.stops[c.index];
+						shift = Math.round(clamp(gutter - home, 0, (s.to - s.from) * f.wp) * 10) / 10;
+					} else if (!thin && c.index < 0) {
+						shift = Math.round(clamp(f.w - gutter - (home + c.width), -2 * gutter, 0) * 10) / 10;
 					}
+					const l = home + shift;
+					// Gone by the time its box reaches the edge of the screen.
+					const over = Math.max(gutter - l, l + c.width - (f.w - gutter), 0);
+					o *= 1 - ease(0, gutter, over);
 					o = Math.round(o * 100) / 100;
 					if (o !== c.shown) {
 						c.shown = o;
@@ -246,7 +257,7 @@
 						intro.style.pointerEvents = o < 0.5 ? 'none' : '';
 					}
 				}
-				const wide = f.band === 0 && f.w >= 860;
+				const wide = !thin && f.w >= 860;
 				for (const s of says) {
 					const before = sc.stops[s.first - 1];
 					const here = sc.stops[s.first];
@@ -378,6 +389,7 @@
 			live = false;
 			lit = false;
 			gone = false;
+			fell = false;
 		};
 	}
 
@@ -419,7 +431,7 @@
 	}
 </script>
 
-<section class="stage" class:live class:lit class:gone bind:this={stage} style:--len={LENGTH} tabindex="-1">
+<section class="stage" class:live class:lit class:gone class:fell bind:this={stage} style:--len={LENGTH} tabindex="-1">
 	<div class="pin" bind:this={pin}>
 		<canvas bind:this={canvas} aria-hidden="true"></canvas>
 		<div class="track">
@@ -961,6 +973,11 @@
 	}
 	.live.gone .plate {
 		display: none;
+	}
+	/* As specific as the entrance rules above, and after them. */
+	.live.fell .st .plate,
+	.live.fell .st .lit {
+		animation: none;
 	}
 	.live .say,
 	.live .cap {
