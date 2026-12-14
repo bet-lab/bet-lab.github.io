@@ -47,6 +47,8 @@
 	let gone = $state(false);
 	/** The still plates came back after the light had taken over; they return without an entrance. */
 	let fell = $state(false);
+	/** Whether a light has ever drawn on the canvas, so it holds a WebGL context to let go of. */
+	let drawn = false;
 
 	const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 	const ease = (a: number, b: number, v: number) => {
@@ -192,6 +194,7 @@
 			for (const t of timers) clearTimeout(t);
 			timers = [];
 		});
+		if (light) drawn = true;
 		let ready = false;
 		let introDone = false;
 		let litAt = 0;
@@ -509,7 +512,6 @@
 			reduce.matches || short.matches || !holdsWords(document.documentElement.clientWidth, window.innerHeight);
 		let mode: boolean | null = null;
 		let teardown: (final: boolean) => void = () => {};
-		let drawn = false;
 		// One window change can be heard twice (a resize, then the height query it crossed); the layout is
 		// set up again only when the answer changes.
 		const check = () => {
@@ -517,7 +519,6 @@
 			mode = still();
 			teardown(false);
 			teardown = mode ? runStill(root) : runLive(root, box, surface);
-			if (!mode) drawn = true;
 		};
 		check();
 		reduce.addEventListener('change', check);
@@ -528,7 +529,7 @@
 			short.removeEventListener('change', check);
 			window.removeEventListener('resize', check);
 			teardown(true);
-			// A stage that was live and has since gone still holds the canvas's context still; let it go too.
+			// A stage that drew and has since gone still holds the canvas's context still; let it go too.
 			if (mode && drawn) surface.getContext('webgl')?.getExtension('WEBGL_lose_context')?.loseContext();
 		};
 	});
