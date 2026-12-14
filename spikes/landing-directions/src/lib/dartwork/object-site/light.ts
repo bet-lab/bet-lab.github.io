@@ -133,9 +133,11 @@ export function createLight(
 	gl.attachShader(program, fs);
 	gl.linkProgram(program);
 	if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+		// No light comes of this context, so nothing else will let it go.
 		gl.deleteShader(vs);
 		gl.deleteShader(fs);
 		gl.deleteProgram(program);
+		gl.getExtension('WEBGL_lose_context')?.loseContext();
 		return null;
 	}
 	gl.useProgram(program);
