@@ -92,7 +92,7 @@ export const PAGE = {
 		lede: 'Two of the tools we use in our own work are open source. Anyone can read the code, use it and build on it.'
 	},
 	contact: {
-		lede: 'Write to us with the problem as it is. We will read it and reply with what we would do next.'
+		lede: 'Write to us with the problem as it is: what you want to know, what is measured, and what the result has to work with.'
 	}
 } as const;
 

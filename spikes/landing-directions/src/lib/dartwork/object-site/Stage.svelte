@@ -90,10 +90,20 @@
 		let sc: Script = script(f.hv);
 		let header = headerHeight(root);
 
+		// Captions stand on the wall at `data-left` (world). Where the stage is a narrow band:
+		// - the camera can carry a field's caption off the left edge while it rests on the piece; the
+		//   caption then holds at the margin, by no more than the camera moves during the rest, and
+		//   leaves with its glass when the camera moves on;
+		// - a caption fades out across the margin as it nears either edge of the screen, rather than
+		//   being cut by it.
 		const caps = Array.from(box.querySelectorAll<HTMLElement>('[data-on]')).map((el) => ({
 			el,
 			x: Number(el.dataset.on),
-			shown: -1
+			left: Number(el.dataset.left),
+			index: el.dataset.plate === undefined ? -1 : Number(el.dataset.plate),
+			width: 0,
+			shown: -1,
+			moved: 0
 		}));
 		const says = Array.from(box.querySelectorAll<HTMLElement>('[data-say]')).map((el) => {
 			const [first, last] = el.dataset.say!.split(',').map(Number);
@@ -143,6 +153,7 @@
 			const dpr = Math.min(window.devicePixelRatio || 1, 2);
 			light?.resize(Math.round(f.w * dpr), Math.round(f.h * dpr));
 			lastCam = NaN;
+			for (const c of caps) c.width = c.el.offsetWidth;
 			// Under a band, the closing words go below the glass only where they fit there.
 			if (close) {
 				const room = f.h - (f.pt + f.hp * 0.985) - 16;
@@ -181,11 +192,29 @@
 				lastCam = cam;
 				lastHead = head;
 				box.style.setProperty('--tx', `${(-cam * f.wp).toFixed(2)}px`);
+				const gutter = Math.max(24, f.w * 0.04);
 				for (const c of caps) {
-					const o = Math.round(ease(c.x - 0.02, c.x + 0.06, head) * 100) / 100;
+					let o = ease(c.x - 0.02, c.x + 0.06, head);
+					let shift = 0;
+					if (f.band === 1) {
+						const home = f.w / 2 + (c.left - cam) * f.wp;
+						if (c.index >= 0) {
+							const s = sc.stops[c.index];
+							shift = Math.round(clamp(gutter - home, 0, (s.to - s.from) * f.wp) * 10) / 10;
+						}
+						const l = home + shift;
+						// Gone by the time its box reaches the edge of the screen.
+						const over = Math.max(gutter - l, l + c.width - (f.w - gutter), 0);
+						o *= 1 - ease(0, gutter, over);
+					}
+					o = Math.round(o * 100) / 100;
 					if (o !== c.shown) {
 						c.shown = o;
 						c.el.style.opacity = String(o);
+					}
+					if (shift !== c.moved) {
+						c.moved = shift;
+						c.el.style.translate = shift ? `${shift}px 0` : '';
 					}
 				}
 				if (intro) {
@@ -198,7 +227,6 @@
 						intro.style.pointerEvents = o < 0.5 ? 'none' : '';
 					}
 				}
-				const gutter = Math.max(24, f.w * 0.04);
 				const wide = f.band === 0 && f.w >= 860;
 				for (const s of says) {
 					const before = sc.stops[s.first - 1];
@@ -309,7 +337,10 @@
 			box.style.removeProperty('--tx');
 			cut(box, null);
 			if (close) delete close.dataset.high;
-			for (const c of caps) c.el.style.opacity = '';
+			for (const c of caps) {
+				c.el.style.opacity = '';
+				c.el.style.translate = '';
+			}
 			for (const t of traces) t.el.style.removeProperty('--t');
 			if (intro) {
 				intro.style.opacity = '';
@@ -397,6 +428,8 @@
 								class="cap field"
 								class:tall={TALL.has(p.id)}
 								data-on={lightAt(p.id)}
+								data-plate={p.index}
+								data-left={span(p.id).entry}
 								style:--x="{(span(p.id).entry - p.c + 0.5) * 100}%"
 							>
 								<h3>
@@ -419,7 +452,12 @@
 							</div>
 							<ol class="steps">
 								{#each STEPS as step (step.title)}
-									<li class="cap" data-on={lightAt('path', step.x)} style:--x="{(step.x - 0.085) * 100}%">
+									<li
+										class="cap"
+										data-on={lightAt('path', step.x)}
+										data-left={p.c - 0.5 + step.x - 0.085}
+										style:--x="{(step.x - 0.085) * 100}%"
+									>
 										<h3>{step.title}</h3>
 										<p>{step.line}</p>
 									</li>
@@ -897,6 +935,10 @@
 		.live .say.close {
 			top: calc(var(--pt) + var(--hp) * 0.985);
 			bottom: auto;
+		}
+		/* A field's caption starts up to a fifth of the way in; it keeps the right margin too. */
+		.live .cap.field {
+			width: min(26em, calc(100cqw - 2 * var(--gutter) - 56px));
 		}
 	}
 	@media (max-aspect-ratio: 9077/10000) {
