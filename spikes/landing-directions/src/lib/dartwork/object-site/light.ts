@@ -333,6 +333,8 @@ export function createLight(
 			gl.deleteBuffer(quad);
 			gl.deleteShader(vs);
 			gl.deleteShader(fs);
+			// A program still in use is only deleted once it no longer is.
+			gl.useProgram(null);
 			gl.deleteProgram(program);
 			if (release) gl.getExtension('WEBGL_lose_context')?.loseContext();
 		}
